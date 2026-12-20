@@ -1,0 +1,1674 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SNIPER RANGE 3D - 狙撃訓練場</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js (r128) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts: Noto Sans JP & Share Tech Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #090d16;
+            font-family: 'Noto Sans JP', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .font-mono-tech {
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        #game-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* スナイパースコープオーバーレイ */
+        #scope-overlay {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 20;
+            opacity: 0;
+            transition: opacity 0.12s ease-out;
+        }
+
+        #scope-overlay.active {
+            opacity: 1;
+        }
+
+        /* スコープの黒い外枠マスク (radial-gradient) */
+        .scope-vignette {
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(
+                circle at center,
+                transparent 31%,
+                rgba(0, 0, 0, 0.85) 33.5%,
+                #000000 36%
+            );
+        }
+
+        /* レンズのわずかな緑/青みがかった光学反射 */
+        .scope-tint {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 68vmin;
+            height: 68vmin;
+            border-radius: 50%;
+            box-shadow: inset 0 0 40px rgba(0, 255, 170, 0.12), 0 0 0 2px #1e293b;
+            background: radial-gradient(circle, rgba(16, 185, 129, 0.03) 0%, rgba(6, 78, 59, 0.12) 100%);
+        }
+
+        /* ミルドット・レティクル（十字線） */
+        .reticle-h {
+            position: absolute;
+            top: 50%;
+            left: 15%;
+            right: 15%;
+            height: 1.5px;
+            background: rgba(239, 68, 68, 0.85);
+            transform: translateY(-50%);
+            box-shadow: 0 0 4px rgba(239, 68, 68, 0.6);
+        }
+
+        .reticle-v {
+            position: absolute;
+            left: 50%;
+            top: 15%;
+            bottom: 15%;
+            width: 1.5px;
+            background: rgba(239, 68, 68, 0.85);
+            transform: translateX(-50%);
+            box-shadow: 0 0 4px rgba(239, 68, 68, 0.6);
+        }
+
+        /* 太い外側ポスト */
+        .reticle-post-left {
+            position: absolute;
+            top: 50%;
+            left: 15%;
+            width: 14%;
+            height: 4px;
+            background: #000;
+            transform: translateY(-50%);
+        }
+        .reticle-post-right {
+            position: absolute;
+            top: 50%;
+            right: 15%;
+            width: 14%;
+            height: 4px;
+            background: #000;
+            transform: translateY(-50%);
+        }
+        .reticle-post-bottom {
+            position: absolute;
+            left: 50%;
+            bottom: 15%;
+            height: 14%;
+            width: 4px;
+            background: #000;
+            transform: translateX(-50%);
+        }
+
+        /* 非ズーム時の簡易クロスヘア */
+        #hip-crosshair {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 15;
+            transition: opacity 0.1s;
+        }
+
+        /* ヒットマーカー（×印） */
+        #hit-marker {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            width: 32px;
+            height: 32px;
+            transform: translate(-50%, -50%) scale(0.6);
+            pointer-events: none;
+            z-index: 25;
+            opacity: 0;
+            transition: transform 0.08s ease-out, opacity 0.15s ease-out;
+        }
+        #hit-marker.show {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1.1);
+        }
+
+        /* 画面フラッシュ（発砲・誤射警告） */
+        #screen-flash {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 22;
+            opacity: 0;
+            transition: opacity 0.15s ease-out;
+        }
+
+        /* スコアポップアップアニメーション */
+        @keyframes floatUp {
+            0% {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(0.8);
+            }
+            20% {
+                transform: translate(-50%, -80%) scale(1.15);
+            }
+            100% {
+                opacity: 0;
+                transform: translate(-50%, -180%) scale(1);
+            }
+        }
+
+        .score-popup {
+            position: fixed;
+            pointer-events: none;
+            z-index: 30;
+            font-weight: 900;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9), 0 0 2px #000;
+            animation: floatUp 1.1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            white-space: nowrap;
+        }
+
+        /* カスタムスクロールバー非表示 */
+        ::-webkit-scrollbar {
+            display: none;
+        }
+    </style>
+</head>
+<body class="text-slate-100">
+
+    <!-- 3Dキャンバス -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- 画面フラッシュエフェクト -->
+    <div id="screen-flash"></div>
+
+    <!-- 腰だめ（通常視点）クロスヘア -->
+    <div id="hip-crosshair">
+        <div class="relative w-8 h-8 flex items-center justify-center">
+            <div class="w-1 h-1 bg-emerald-400 rounded-full shadow-[0_0_4px_#34d399]"></div>
+            <div class="absolute top-0 w-0.5 h-2 bg-white/70"></div>
+            <div class="absolute bottom-0 w-0.5 h-2 bg-white/70"></div>
+            <div class="absolute left-0 h-0.5 w-2 bg-white/70"></div>
+            <div class="absolute right-0 h-0.5 w-2 bg-white/70"></div>
+        </div>
+    </div>
+
+    <!-- ヒットマーカー -->
+    <div id="hit-marker">
+        <svg viewBox="0 0 32 32" class="w-full h-full">
+            <line x1="4" y1="4" x2="12" y2="12" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+            <line x1="28" y1="4" x2="20" y2="12" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+            <line x1="4" y1="28" x2="12" y2="20" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+            <line x1="28" y1="28" x2="20" y2="20" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+    </div>
+
+    <!-- スナイパースコープUI -->
+    <div id="scope-overlay">
+        <div class="scope-vignette"></div>
+        <div class="scope-tint"></div>
+        <div class="reticle-h"></div>
+        <div class="reticle-v"></div>
+        <div class="reticle-post-left"></div>
+        <div class="reticle-post-right"></div>
+        <div class="reticle-post-bottom"></div>
+
+        <!-- ミルドット目盛り（SVG） -->
+        <svg class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[50vmin] h-[50vmin]" viewBox="0 0 200 200">
+            <!-- 横目盛り -->
+            <circle cx="60" cy="100" r="1.2" fill="#ef4444"/>
+            <circle cx="75" cy="100" r="1.2" fill="#ef4444"/>
+            <circle cx="88" cy="100" r="1" fill="#ef4444"/>
+            <circle cx="112" cy="100" r="1" fill="#ef4444"/>
+            <circle cx="125" cy="100" r="1.2" fill="#ef4444"/>
+            <circle cx="140" cy="100" r="1.2" fill="#ef4444"/>
+            <!-- 縦目盛り（弾道ドロップ補正用） -->
+            <circle cx="100" cy="112" r="1" fill="#ef4444"/>
+            <circle cx="100" cy="125" r="1.3" fill="#ef4444"/>
+            <circle cx="100" cy="138" r="1.3" fill="#ef4444"/>
+            <circle cx="100" cy="151" r="1.5" fill="#ef4444"/>
+            <line x1="95" y1="125" x2="105" y2="125" stroke="#ef4444" stroke-width="0.8"/>
+            <line x1="93" y1="138" x2="107" y2="138" stroke="#ef4444" stroke-width="0.8"/>
+            <line x1="96" y1="151" x2="104" y2="151" stroke="#ef4444" stroke-width="0.8"/>
+        </svg>
+
+        <!-- スコープ内テレメトリー情報 -->
+        <div class="absolute top-[22%] left-1/2 -translate-x-1/2 flex items-center gap-6 text-xs font-mono-tech text-emerald-400/90 tracking-widest bg-black/50 px-3 py-1 rounded border border-emerald-500/30">
+            <span>ZOOM: <strong id="scope-zoom-text" class="text-white">4.0x</strong></span>
+            <span>DIST: <strong id="scope-dist-text" class="text-white">-- m</strong></span>
+            <span class="text-amber-400">AMMO: ∞</span>
+        </div>
+    </div>
+
+    <!-- スコアポップアップコンテナ -->
+    <div id="popup-container"></div>
+
+    <!-- ゲームプレイ中 HUD -->
+    <div id="hud" class="fixed inset-0 pointer-events-none z-30 hidden flex-col justify-between p-4 md:p-6">
+        <!-- 上部ステータスバー -->
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <!-- スコア & コンボ -->
+            <div class="bg-slate-900/80 backdrop-blur-md border border-slate-700/80 rounded-xl px-4 py-2.5 shadow-lg min-w-[160px]">
+                <div class="text-[11px] font-bold tracking-wider text-slate-400">SCORE</div>
+                <div class="flex items-baseline gap-2">
+                    <span id="hud-score" class="text-3xl md:text-4xl font-mono-tech font-bold text-amber-400">0</span>
+                    <span id="hud-combo" class="text-xs font-mono-tech font-bold text-emerald-400 hidden">x2 COMBO</span>
+                </div>
+            </div>
+
+            <!-- 残り時間タイマー -->
+            <div class="bg-slate-900/85 backdrop-blur-md border border-slate-700/80 rounded-xl px-6 py-2 shadow-lg text-center">
+                <div id="hud-mode-label" class="text-[11px] font-bold tracking-wider text-slate-400">TIME LEFT</div>
+                <div id="hud-timer" class="text-3xl md:text-4xl font-mono-tech font-bold text-white">60.0</div>
+            </div>
+
+            <!-- 戦績（撃破数・ヘッドショット・誤射・命中率） -->
+            <div class="bg-slate-900/80 backdrop-blur-md border border-slate-700/80 rounded-xl px-4 py-2.5 shadow-lg flex gap-4 text-right">
+                <div>
+                    <div class="text-[10px] text-slate-400 font-bold">悪人撃破</div>
+                    <div id="hud-kills" class="text-xl font-mono-tech font-bold text-emerald-400">0</div>
+                </div>
+                <div>
+                    <div class="text-[10px] text-slate-400 font-bold">HS数</div>
+                    <div id="hud-hs" class="text-xl font-mono-tech font-bold text-amber-400">0</div>
+                </div>
+                <div>
+                    <div class="text-[10px] text-slate-400 font-bold">市民誤射</div>
+                    <div id="hud-civ" class="text-xl font-mono-tech font-bold text-rose-500">0</div>
+                </div>
+                <div class="hidden sm:block">
+                    <div class="text-[10px] text-slate-400 font-bold">命中率</div>
+                    <div id="hud-acc" class="text-xl font-mono-tech font-bold text-sky-400">100%</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 下部 弾薬(無限)・倍率 & 操作ガイド -->
+        <div class="flex items-end justify-between gap-3">
+            <!-- ターゲット識別ミニガイド -->
+            <div class="hidden md:flex items-center gap-4 bg-slate-900/75 backdrop-blur-md border border-slate-700/70 rounded-xl px-4 py-2.5 text-xs">
+                <div class="flex items-center gap-2">
+                    <span class="w-3 h-3 rounded-full bg-red-600 inline-block ring-2 ring-red-400/50"></span>
+                    <span><strong>悪人(黒服・銃所持)</strong>: <span class="text-emerald-400 font-bold">+100</span> / 頭 <span class="text-amber-400 font-bold">+200</span></span>
+                </div>
+                <div class="h-4 w-px bg-slate-700"></div>
+                <div class="flex items-center gap-2">
+                    <span class="w-3 h-3 rounded-full bg-sky-400 inline-block ring-2 ring-white/50"></span>
+                    <span><strong>一般市民(白/青服・非武装)</strong>: <span class="text-rose-400 font-bold">-150 PENALTY</span></span>
+                </div>
+            </div>
+
+            <!-- 残弾無限 & 倍率ステータス + 音声ミュート切替 -->
+            <div class="ml-auto flex items-center gap-2.5 pointer-events-auto">
+                <button id="btn-mute-hud" title="サウンド切替" class="bg-slate-900/85 hover:bg-slate-800 backdrop-blur-md border border-slate-700/80 rounded-xl px-3.5 py-3 shadow-lg text-xs font-mono-tech font-bold text-slate-200 cursor-pointer transition">
+                    <span id="hud-sound-label">SFX: ON</span>
+                </button>
+
+                <div class="bg-slate-900/85 backdrop-blur-md border border-slate-700/80 rounded-xl px-5 py-2.5 shadow-lg flex items-center gap-5">
+                    <div>
+                        <div class="text-[10px] font-bold tracking-wider text-slate-400">ZOOM</div>
+                        <div id="hud-zoom-badge" class="text-xl font-mono-tech font-bold text-emerald-400">1.0x</div>
+                    </div>
+                    <div class="h-7 w-px bg-slate-700"></div>
+                    <div>
+                        <div class="text-[10px] font-bold tracking-wider text-slate-400">AMMO</div>
+                        <div class="text-2xl font-mono-tech font-bold text-amber-400 leading-none">∞ UNLIMITED</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- モバイル・タッチ操作用フォールバックボタン（タッチ端末用） -->
+    <div id="mobile-controls" class="fixed bottom-20 left-4 z-35 flex gap-2 md:hidden hidden">
+        <button id="btn-mobile-scope" class="bg-slate-800/90 border border-slate-600 text-white px-4 py-3 rounded-xl font-bold text-xs shadow-lg active:bg-emerald-600">
+            スコープ切替
+        </button>
+        <button id="btn-mobile-fire" class="bg-amber-500/95 border border-amber-300 text-slate-950 px-4 py-3 rounded-xl font-black text-xs shadow-lg active:bg-amber-400">
+            射撃 (FIRE)
+        </button>
+    </div>
+
+    <!-- スタート画面 / ルール説明モーダル -->
+    <div id="start-screen" class="fixed inset-0 z-40 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+        <div class="max-w-2xl w-full bg-slate-900/95 border border-slate-700/80 rounded-2xl p-6 md:p-8 shadow-2xl">
+            <div class="flex items-center justify-between gap-3 mb-2">
+                <div class="flex items-center gap-2.5">
+                    <span class="px-2.5 py-0.5 bg-amber-500/20 text-amber-400 border border-amber-500/40 rounded text-xs font-mono-tech font-bold tracking-wider">TACTICAL TRAINING RANGE</span>
+                </div>
+                <button id="btn-mute-start" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs font-mono-tech text-slate-200 cursor-pointer">
+                    SFX: ON
+                </button>
+            </div>
+            <h1 class="text-3xl md:text-4xl font-black tracking-tight text-white mb-2">
+                SNIPER RANGE <span class="text-amber-400">3D</span>
+            </h1>
+            <p class="text-slate-300 text-sm mb-5">
+                弾数無制限・リロード不要の3D狙撃訓練。遮蔽物から現れるターゲットを瞬時に識別し、市民を傷つけずに悪人のみを正確に狙撃せよ。
+            </p>
+
+            <!-- モード選択 -->
+            <div class="flex gap-3 mb-5">
+                <button type="button" id="mode-60s" class="flex-1 py-2.5 px-3 rounded-xl border-2 border-amber-400 bg-amber-500/15 text-amber-300 font-bold text-xs md:text-sm cursor-pointer transition">
+                    ⏱️ タイムアタック (60秒)
+                </button>
+                <button type="button" id="mode-endless" class="flex-1 py-2.5 px-3 rounded-xl border border-slate-700 bg-slate-800/70 text-slate-300 font-bold text-xs md:text-sm cursor-pointer transition hover:border-slate-500">
+                    ♾️ エンドレス練習モード
+                </button>
+            </div>
+
+            <!-- ターゲット識別ルール -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+                <!-- 悪人カード -->
+                <div class="bg-slate-800/80 border border-emerald-500/40 rounded-xl p-4">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-emerald-400 font-black text-base">🎯 悪人（ターゲット）</span>
+                        <span class="bg-emerald-500/20 text-emerald-300 text-xs font-mono-tech font-bold px-2 py-0.5 rounded">+100 / HS +200</span>
+                    </div>
+                    <ul class="text-xs text-slate-300 space-y-1">
+                        <li>• <strong>黒スーツ・黒帽子・赤いネクタイ/アクセント</strong></li>
+                        <li>• 右手に<strong>黒い銃（ライフル/拳銃）</strong>を所持</li>
+                        <li>• 頭部（ヘッドショット）命中と距離ボーナスで高得点！</li>
+                    </ul>
+                </div>
+
+                <!-- 一般市民カード -->
+                <div class="bg-slate-800/80 border border-rose-500/40 rounded-xl p-4">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-rose-400 font-black text-base">⚠️ 一般市民（誤射厳禁）</span>
+                        <span class="bg-rose-500/20 text-rose-300 text-xs font-mono-tech font-bold px-2 py-0.5 rounded">-150 PENALTY</span>
+                    </div>
+                    <ul class="text-xs text-slate-300 space-y-1">
+                        <li>• <strong>明るい服装（白・水色・黄色・緑など）</strong></li>
+                        <li>• 武器を持たず、<strong>両手を挙げている</strong> or 買い物袋所持</li>
+                        <li>• 誤射すると<strong>-150点減点</strong>＆コンボリセット！</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- 操作方法 -->
+            <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-4 mb-6">
+                <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">操作方法 (CONTROLS)</h2>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+                    <div class="bg-slate-900 p-2.5 rounded-lg border border-slate-800">
+                        <div class="text-amber-400 font-bold mb-0.5">マウス移動</div>
+                        <div class="text-slate-400">照準・視点操作</div>
+                    </div>
+                    <div class="bg-slate-900 p-2.5 rounded-lg border border-slate-800">
+                        <div class="text-amber-400 font-bold mb-0.5">左クリック / Fキー</div>
+                        <div class="text-slate-400">射撃（弾数無制限・連射可）</div>
+                    </div>
+                    <div class="bg-slate-900 p-2.5 rounded-lg border border-slate-800 col-span-2 sm:col-span-1">
+                        <div class="text-amber-400 font-bold mb-0.5">右クリック / Space</div>
+                        <div class="text-slate-400">スコープ倍率切替<br>(1x → 4x → 8x / ESCでポーズ)</div>
+                    </div>
+                </div>
+            </div>
+
+            <button id="btn-start" class="w-full py-4 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-lg rounded-xl shadow-lg shadow-amber-500/20 transition transform active:scale-[0.99] cursor-pointer">
+                訓練を開始する（START）
+            </button>
+        </div>
+    </div>
+
+    <!-- 一時停止（ポーズ）画面 -->
+    <div id="pause-screen" class="fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="max-w-md w-full bg-slate-900 border border-slate-700 rounded-2xl p-6 text-center shadow-2xl">
+            <h2 class="text-2xl font-black text-white mb-2">PAUSED - 一時停止中</h2>
+            <p class="text-sm text-slate-400 mb-6">マウスカーソルが解除されています。再開ボタンを押すと視点ロックに戻ります。</p>
+            <div class="space-y-3">
+                <button id="btn-resume" class="w-full py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black rounded-xl transition cursor-pointer">
+                    訓練を再開する (RESUME)
+                </button>
+                <button id="btn-finish-pause" class="w-full py-3 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 font-bold rounded-xl transition cursor-pointer">
+                    結果を表示して終了 (FINISH)
+                </button>
+                <button id="btn-restart-pause" class="w-full py-3 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold rounded-xl transition cursor-pointer">
+                    最初からやり直す (RESTART)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- リザルト画面 -->
+    <div id="result-screen" class="fixed inset-0 z-40 bg-slate-950/90 backdrop-blur-md hidden items-center justify-center p-4 overflow-y-auto">
+        <div class="max-w-xl w-full bg-slate-900 border border-slate-700 rounded-2xl p-6 md:p-8 shadow-2xl text-center">
+            <div class="text-xs font-mono-tech text-amber-400 tracking-widest mb-1">TRAINING COMPLETE</div>
+            <h2 class="text-3xl font-black text-white mb-4">狙撃訓練 リザルト</h2>
+
+            <!-- ランク評価バッジ -->
+            <div class="my-4 inline-flex flex-col items-center justify-center w-28 h-28 rounded-full bg-slate-800/90 border-4 border-amber-400 shadow-[0_0_30px_rgba(251,191,36,0.25)]">
+                <span class="text-[10px] font-bold text-slate-400">RANK</span>
+                <span id="res-rank" class="text-5xl font-black font-mono-tech text-amber-400">S</span>
+            </div>
+            <div id="res-title" class="text-lg font-bold text-emerald-400 mb-6">伝説のマスタースナイパー</div>
+
+            <!-- 最終スコア -->
+            <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 mb-5">
+                <div class="text-xs text-slate-400 font-bold">FINAL SCORE</div>
+                <div id="res-score" class="text-4xl md:text-5xl font-mono-tech font-black text-white">0</div>
+            </div>
+
+            <!-- 詳細スタッツ -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6 text-center">
+                <div class="bg-slate-800/70 p-3 rounded-xl border border-slate-700/60">
+                    <div class="text-[11px] text-slate-400">悪人撃破数</div>
+                    <div id="res-kills" class="text-xl font-mono-tech font-bold text-emerald-400">0</div>
+                </div>
+                <div class="bg-slate-800/70 p-3 rounded-xl border border-slate-700/60">
+                    <div class="text-[11px] text-slate-400">ヘッドショット</div>
+                    <div id="res-hs" class="text-xl font-mono-tech font-bold text-amber-400">0</div>
+                </div>
+                <div class="bg-slate-800/70 p-3 rounded-xl border border-slate-700/60">
+                    <div class="text-[11px] text-slate-400">市民誤射</div>
+                    <div id="res-civ" class="text-xl font-mono-tech font-bold text-rose-400">0</div>
+                </div>
+                <div class="bg-slate-800/70 p-3 rounded-xl border border-slate-700/60">
+                    <div class="text-[11px] text-slate-400">命中精度</div>
+                    <div id="res-acc" class="text-xl font-mono-tech font-bold text-sky-400">0%</div>
+                </div>
+            </div>
+
+            <button id="btn-retry" class="w-full py-4 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-lg rounded-xl shadow-lg transition cursor-pointer">
+                もう一度挑戦する（RETRY）
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 3D SNIPER RANGE - メインゲームロジック
+         * ============================================================================
+         */
+
+        // --- ゲーム定数設定 ---
+        const GAME_DURATION = 60.0;       // 制限時間（秒）
+        const ZOOM_LEVELS = [
+            { fov: 65, label: '1.0x', sens: 0.0022 },
+            { fov: 22, label: '4.0x', sens: 0.00085 },
+            { fov: 10, label: '8.0x', sens: 0.00042 }
+        ];
+
+        // --- ゲーム状態管理 ---
+        const state = {
+            status: 'START', // 'START', 'PLAYING', 'PAUSED', 'RESULT'
+            mode: '60S',     // '60S' | 'ENDLESS'
+            muted: false,
+            score: 0,
+            combo: 0,
+            timeLeft: GAME_DURATION,
+            elapsedTime: 0,
+            zoomIndex: 0,
+            shotsFired: 0,
+            shotsHit: 0,
+            enemiesKilled: 0,
+            headshots: 0,
+            civiliansHit: 0,
+            // カメラ回転（オイラー角 YXZ）
+            yaw: 0,
+            pitch: 0,
+            // リコイル（反動）と自然な手ブレ
+            recoilPitch: 0,
+            recoilYaw: 0,
+            swayTime: 0,
+            // ターゲット管理
+            targets: [],
+            particles: [],
+            bulletTracers: [],
+            spawnTimer: 0,
+            muzzleLightTimer: 0
+        };
+
+        // --- DOM要素の取得 ---
+        const canvas = document.getElementById('game-canvas');
+        const hud = document.getElementById('hud');
+        const scopeOverlay = document.getElementById('scope-overlay');
+        const hipCrosshair = document.getElementById('hip-crosshair');
+        const hitMarker = document.getElementById('hit-marker');
+        const screenFlash = document.getElementById('screen-flash');
+        const popupContainer = document.getElementById('popup-container');
+
+        const hudScore = document.getElementById('hud-score');
+        const hudCombo = document.getElementById('hud-combo');
+        const hudModeLabel = document.getElementById('hud-mode-label');
+        const hudTimer = document.getElementById('hud-timer');
+        const hudKills = document.getElementById('hud-kills');
+        const hudHs = document.getElementById('hud-hs');
+        const hudCiv = document.getElementById('hud-civ');
+        const hudAcc = document.getElementById('hud-acc');
+        const hudZoomBadge = document.getElementById('hud-zoom-badge');
+        const hudSoundLabel = document.getElementById('hud-sound-label');
+        const btnMuteStart = document.getElementById('btn-mute-start');
+
+        const scopeZoomText = document.getElementById('scope-zoom-text');
+        const scopeDistText = document.getElementById('scope-dist-text');
+
+        const startScreen = document.getElementById('start-screen');
+        const pauseScreen = document.getElementById('pause-screen');
+        const resultScreen = document.getElementById('result-screen');
+
+        // ============================================================================
+        // Web Audio API サウンドシステム（外部音声URL不使用・プロシージャル合成）
+        // ============================================================================
+        class SoundEffects {
+            constructor() {
+                this.ctx = null;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioCtx();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            // スナイパーライフル発砲音（重厚な低音＋炸裂ノイズ＋軽いボルト操作音）
+            playGunshot() {
+                if (!this.ctx || state.muted) return;
+                const now = this.ctx.currentTime;
+
+                // 1. ホワイトノイズ（火薬の破裂音）
+                const bufferSize = this.ctx.sampleRate * 0.42;
+                const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = noiseBuffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (this.ctx.sampleRate * 0.085));
+                }
+
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = noiseBuffer;
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(3200, now);
+                filter.frequency.exponentialRampToValueAtTime(280, now + 0.32);
+
+                const noiseGain = this.ctx.createGain();
+                noiseGain.gain.setValueAtTime(0.85, now);
+                noiseGain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+
+                noise.connect(filter);
+                filter.connect(noiseGain);
+                noiseGain.connect(this.ctx.destination);
+                noise.start(now);
+
+                // 2. 低音パンチ（胸に響く衝撃波）
+                const osc = this.ctx.createOscillator();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(160, now);
+                osc.frequency.exponentialRampToValueAtTime(32, now + 0.22);
+
+                const oscGain = this.ctx.createGain();
+                oscGain.gain.setValueAtTime(0.8, now);
+                oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+
+                osc.connect(oscGain);
+                oscGain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.25);
+
+                // 3. 軽いボルトサイクルのクリックフィードバック（連射を妨げない短い音）
+                const boltOsc = this.ctx.createOscillator();
+                boltOsc.type = 'sawtooth';
+                boltOsc.frequency.setValueAtTime(950, now + 0.07);
+                boltOsc.frequency.exponentialRampToValueAtTime(1450, now + 0.12);
+
+                const boltGain = this.ctx.createGain();
+                boltGain.gain.setValueAtTime(0.09, now + 0.07);
+                boltGain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+
+                boltOsc.connect(boltGain);
+                boltGain.connect(this.ctx.destination);
+                boltOsc.start(now + 0.07);
+                boltOsc.stop(now + 0.14);
+            }
+
+            // スコープズーム切替音
+            playZoom() {
+                if (!this.ctx || state.muted) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(520, now);
+                osc.frequency.exponentialRampToValueAtTime(780, now + 0.06);
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.08);
+            }
+
+            // 悪人ヒット音（爽快な高音チャイム＋ヒット音）
+            playHitEnemy(isHeadshot) {
+                if (!this.ctx || state.muted) return;
+                const now = this.ctx.currentTime;
+
+                const osc = this.ctx.createOscillator();
+                osc.type = 'sine';
+                if (isHeadshot) {
+                    osc.frequency.setValueAtTime(1320, now);
+                    osc.frequency.setValueAtTime(1760, now + 0.06);
+                } else {
+                    osc.frequency.setValueAtTime(880, now);
+                    osc.frequency.exponentialRampToValueAtTime(1100, now + 0.08);
+                }
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.35, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + (isHeadshot ? 0.35 : 0.18));
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + (isHeadshot ? 0.36 : 0.2));
+            }
+
+            // 一般市民誤射警告音（不協和音ブザー）
+            playHitCivilian() {
+                if (!this.ctx || state.muted) return;
+                const now = this.ctx.currentTime;
+
+                [150, 142].forEach(freq => {
+                    const osc = this.ctx.createOscillator();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(freq, now);
+                    osc.frequency.linearRampToValueAtTime(freq - 35, now + 0.45);
+
+                    const gain = this.ctx.createGain();
+                    gain.gain.setValueAtTime(0.35, now);
+                    gain.gain.exponentialRampToValueAtTime(0.005, now + 0.48);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.5);
+                });
+            }
+        }
+
+        const sfx = new SoundEffects();
+
+        function toggleMute() {
+            sfx.init();
+            state.muted = !state.muted;
+            const label = state.muted ? 'SFX: OFF' : 'SFX: ON';
+            hudSoundLabel.textContent = label;
+            btnMuteStart.textContent = label;
+        }
+
+        // ============================================================================
+        // Three.js シーン・カメラ・レンダラー・射撃場環境の構築
+        // ============================================================================
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0b1220);
+        scene.fog = new THREE.FogExp2(0x0b1220, 0.0065);
+
+        const camera = new THREE.PerspectiveCamera(
+            ZOOM_LEVELS[0].fov,
+            window.innerWidth / window.innerHeight,
+            0.1,
+            250
+        );
+        camera.position.set(0, 2.2, 12);
+        camera.rotation.order = 'YXZ';
+        scene.add(camera);
+
+        const renderer = new THREE.WebGLRenderer({
+            canvas: canvas,
+            antialias: true,
+            powerPreference: 'high-performance'
+        });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        // 照明セットアップ
+        const ambientLight = new THREE.HemisphereLight(0x94a3b8, 0x1e293b, 0.95);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xf8fafc, 1.15);
+        dirLight.position.set(18, 32, 22);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        dirLight.shadow.camera.near = 2;
+        dirLight.shadow.camera.far = 120;
+        const d = 45;
+        dirLight.shadow.camera.left = -d;
+        dirLight.shadow.camera.right = d;
+        dirLight.shadow.camera.top = d;
+        dirLight.shadow.camera.bottom = -d;
+        scene.add(dirLight);
+
+        // マズルフラッシュ用ポイントライト
+        const muzzleLight = new THREE.PointLight(0xffb74d, 0, 14);
+        muzzleLight.position.set(0.35, -0.25, -1.2);
+        camera.add(muzzleLight);
+
+        // 射撃場ジオメトリと遮蔽物リスト
+        const rangeObstacles = [];
+        const spawnSlots = [
+            { x: -12, z: -12, moveType: 'STATIC_POP', moveRange: 0, moveSpeed: 0 },
+            { x: 0, z: -16, moveType: 'PEEK_COVER', moveRange: 4.5, moveSpeed: 3.5 },
+            { x: 12, z: -12, moveType: 'STATIC_POP', moveRange: 0, moveSpeed: 0 },
+            { x: -18, z: -32, moveType: 'PATROL_LR', moveRange: 5.5, moveSpeed: 4.0 },
+            { x: 0, z: -38, moveType: 'STATIC_POP', moveRange: 0, moveSpeed: 0 },
+            { x: 18, z: -32, moveType: 'PATROL_LR', moveRange: 5.5, moveSpeed: 4.2 },
+            { x: -10, z: -58, moveType: 'PEEK_COVER', moveRange: 5.0, moveSpeed: 4.5 },
+            { x: 10, z: -58, moveType: 'PATROL_LR', moveRange: 6.5, moveSpeed: 5.0 },
+            { x: 0, z: -78, moveType: 'PATROL_LR', moveRange: 8.0, moveSpeed: 5.5 }
+        ];
+
+        function buildShootingRange() {
+            // 地面（タクティカルレンジのアスファルト/コンクリート床）
+            const groundMat = new THREE.MeshStandardMaterial({
+                color: 0x1e293b,
+                roughness: 0.85,
+                metalness: 0.1
+            });
+            const ground = new THREE.Mesh(new THREE.PlaneGeometry(140, 160), groundMat);
+            ground.rotation.x = -Math.PI / 2;
+            ground.position.set(0, 0, -45);
+            ground.receiveShadow = true;
+            scene.add(ground);
+
+            // 射撃レーンライン＆距離マーカー（25m / 50m / 75m）
+            const lineMat = new THREE.MeshBasicMaterial({ color: 0x334155 });
+            [-15, -35, -55, -75].forEach((zPos, idx) => {
+                const strip = new THREE.Mesh(new THREE.PlaneGeometry(54, 0.25), lineMat);
+                strip.rotation.x = -Math.PI / 2;
+                strip.position.set(0, 0.02, zPos);
+                scene.add(strip);
+
+                // 左右の距離看板ポスト
+                const distMeters = (idx + 1) * 20;
+                const postMat = new THREE.MeshStandardMaterial({
+                    color: idx % 2 === 0 ? 0xf59e0b : 0x10b981,
+                    roughness: 0.5
+                });
+                [-24, 24].forEach(xSide => {
+                    const sign = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.5, 0.2), postMat);
+                    sign.position.set(xSide, 1.4, zPos);
+                    scene.add(sign);
+                    void distMeters;
+                });
+            });
+
+            // 遮蔽物（コンクリートバリケード・壁）
+            const wallMat = new THREE.MeshStandardMaterial({
+                color: 0x475569,
+                roughness: 0.75,
+                metalness: 0.15
+            });
+            const accentMat = new THREE.MeshStandardMaterial({
+                color: 0xd97706,
+                roughness: 0.6
+            });
+
+            const barrierCoords = [
+                { x: -5.5, y: 1.0, z: -16, w: 4.2, h: 2.0, d: 1.2 },
+                { x: 5.5, y: 1.0, z: -16, w: 4.2, h: 2.0, d: 1.2 },
+                { x: -9, y: 1.3, z: -35, w: 5.5, h: 2.6, d: 1.4 },
+                { x: 9, y: 1.3, z: -35, w: 5.5, h: 2.6, d: 1.4 },
+                { x: -15.5, y: 1.2, z: -58, w: 5.0, h: 2.4, d: 1.4 },
+                { x: 4, y: 1.2, z: -58, w: 5.0, h: 2.4, d: 1.4 },
+                { x: -27, y: 3.0, z: -45, w: 2.0, h: 6.0, d: 110 },
+                { x: 27, y: 3.0, z: -45, w: 2.0, h: 6.0, d: 110 },
+                { x: 0, y: 4.0, z: -96, w: 56, h: 8.0, d: 2.0 }
+            ];
+
+            barrierCoords.forEach((b, idx) => {
+                const mesh = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.d), wallMat);
+                mesh.position.set(b.x, b.y, b.z);
+                mesh.castShadow = true;
+                mesh.receiveShadow = true;
+                scene.add(mesh);
+                rangeObstacles.push(mesh);
+
+                if (idx < 6) {
+                    const stripe = new THREE.Mesh(new THREE.BoxGeometry(b.w + 0.04, 0.22, b.d + 0.04), accentMat);
+                    stripe.position.set(b.x, b.h - 0.25, b.z);
+                    scene.add(stripe);
+                }
+            });
+        }
+
+        buildShootingRange();
+
+        // ============================================================================
+        // 人間型3Dターゲット生成（悪人 vs 一般市民）
+        // ============================================================================
+        function createHumanoidTarget(isEnemy, slot) {
+            const rootGroup = new THREE.Group();
+            rootGroup.position.set(slot.x, 0, slot.z);
+
+            const bodyPivot = new THREE.Group();
+            rootGroup.add(bodyPivot);
+
+            const hitMeshes = [];
+            const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.65 });
+
+            if (isEnemy) {
+                // --- 悪人：黒スーツ・黒ハット・赤ネクタイ・右手に黒ライフル ---
+                const suitMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.55 });
+                const tieMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 });
+                const gunMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.3 });
+
+                // 脚
+                const legGeo = new THREE.BoxGeometry(0.24, 0.9, 0.26);
+                const leftLeg = new THREE.Mesh(legGeo, suitMat);
+                leftLeg.position.set(-0.18, 0.45, 0);
+                leftLeg.castShadow = true;
+                bodyPivot.add(leftLeg);
+
+                const rightLeg = new THREE.Mesh(legGeo, suitMat);
+                rightLeg.position.set(0.18, 0.45, 0);
+                rightLeg.castShadow = true;
+                bodyPivot.add(rightLeg);
+
+                // 胴体（ヒット判定: BODY）
+                const torso = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.85, 0.34), suitMat);
+                torso.position.set(0, 1.32, 0);
+                torso.castShadow = true;
+                torso.userData = { part: 'BODY' };
+                bodyPivot.add(torso);
+                hitMeshes.push(torso);
+
+                // 赤いネクタイアクセント
+                const tie = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.52, 0.05), tieMat);
+                tie.position.set(0, 1.36, 0.185);
+                bodyPivot.add(tie);
+
+                // 頭部（ヒット判定: HEAD）
+                const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.44, 0.42), skinMat);
+                head.position.set(0, 2.02, 0);
+                head.castShadow = true;
+                head.userData = { part: 'HEAD' };
+                bodyPivot.add(head);
+                hitMeshes.push(head);
+
+                // 黒いハット（つば＋クラウン）
+                const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.05, 16), suitMat);
+                brim.position.set(0, 2.24, 0);
+                bodyPivot.add(brim);
+
+                const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.22, 16), suitMat);
+                crown.position.set(0, 2.36, 0);
+                bodyPivot.add(crown);
+
+                // 左腕
+                const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.65, 0.18), suitMat);
+                leftArm.position.set(-0.44, 1.38, 0.12);
+                leftArm.rotation.x = -0.4;
+                bodyPivot.add(leftArm);
+
+                // 右腕＋構えたライフル
+                const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.62, 0.18), suitMat);
+                rightArm.position.set(0.44, 1.38, 0.16);
+                rightArm.rotation.x = -0.75;
+                bodyPivot.add(rightArm);
+
+                const rifle = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 1.05), gunMat);
+                rifle.position.set(0.28, 1.48, 0.55);
+                bodyPivot.add(rifle);
+            } else {
+                // --- 一般市民：明るい服（白/水色/黄色）・非武装で両手を挙げている ---
+                const shirtColors = [0xf8fafc, 0x38bdf8, 0xfacc15, 0x4ade80];
+                const chosenColor = shirtColors[Math.floor(Math.random() * shirtColors.length)];
+                const shirtMat = new THREE.MeshStandardMaterial({ color: chosenColor, roughness: 0.6 });
+                const pantsMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.7 });
+
+                // 脚
+                const legGeo = new THREE.BoxGeometry(0.22, 0.88, 0.24);
+                const leftLeg = new THREE.Mesh(legGeo, pantsMat);
+                leftLeg.position.set(-0.17, 0.44, 0);
+                leftLeg.castShadow = true;
+                bodyPivot.add(leftLeg);
+
+                const rightLeg = new THREE.Mesh(legGeo, pantsMat);
+                rightLeg.position.set(0.17, 0.44, 0);
+                rightLeg.castShadow = true;
+                bodyPivot.add(rightLeg);
+
+                // 胴体（ヒット判定: BODY）
+                const torso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.82, 0.32), shirtMat);
+                torso.position.set(0, 1.29, 0);
+                torso.castShadow = true;
+                torso.userData = { part: 'BODY' };
+                bodyPivot.add(torso);
+                hitMeshes.push(torso);
+
+                // 頭部（ヒット判定: HEAD）
+                const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.42, 0.4), skinMat);
+                head.position.set(0, 1.96, 0);
+                head.castShadow = true;
+                head.userData = { part: 'HEAD' };
+                bodyPivot.add(head);
+                hitMeshes.push(head);
+
+                // 明るいヘアパーツ
+                const hairMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.7 });
+                const hair = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.42), hairMat);
+                hair.position.set(0, 2.18, 0);
+                bodyPivot.add(hair);
+
+                // 両手を挙げたポーズ（非武装のサイン）
+                const armGeo = new THREE.BoxGeometry(0.16, 0.68, 0.16);
+                const leftArm = new THREE.Mesh(armGeo, shirtMat);
+                leftArm.position.set(-0.45, 1.92, 0.05);
+                leftArm.rotation.z = -0.35;
+                bodyPivot.add(leftArm);
+
+                const rightArm = new THREE.Mesh(armGeo, shirtMat);
+                rightArm.position.set(0.45, 1.92, 0.05);
+                rightArm.rotation.z = 0.35;
+                bodyPivot.add(rightArm);
+            }
+
+            if (slot.moveType === 'STATIC_POP') {
+                bodyPivot.scale.y = 0.05;
+            }
+
+            scene.add(rootGroup);
+
+            const distance = Math.round(Math.hypot(slot.x - camera.position.x, slot.z - camera.position.z));
+            const targetObj = {
+                isEnemy: isEnemy,
+                rootGroup: rootGroup,
+                bodyPivot: bodyPivot,
+                hitMeshes: hitMeshes,
+                basePos: { x: slot.x, y: 0, z: slot.z },
+                moveType: slot.moveType,
+                moveRange: slot.moveRange,
+                moveSpeed: slot.moveSpeed,
+                phase: 'POPPING_UP',
+                age: 0,
+                lifeTime: isEnemy ? (3.6 + Math.random() * 1.4) : (3.2 + Math.random() * 1.2),
+                fallAngle: 0,
+                distance: distance
+            };
+
+            hitMeshes.forEach(m => {
+                m.userData.target = targetObj;
+            });
+
+            return targetObj;
+        }
+
+        function spawnRandomTarget() {
+            if (state.targets.length >= 6) return;
+
+            // 既存のターゲットと近すぎるスロットを避ける
+            const availableSlots = spawnSlots.filter(slot => {
+                return !state.targets.some(t => Math.abs(t.basePos.x - slot.x) < 3.0 && Math.abs(t.basePos.z - slot.z) < 3.0);
+            });
+            if (availableSlots.length === 0) return;
+
+            const chosenSlot = availableSlots[Math.floor(Math.random() * availableSlots.length)];
+            // 悪人 約65%、一般市民 約35%
+            const isEnemy = Math.random() < 0.65;
+            const target = createHumanoidTarget(isEnemy, chosenSlot);
+            state.targets.push(target);
+        }
+
+        // ============================================================================
+        // ヒット演出・弾道トレーサー・パーティクル・スコアポップアップ
+        // ============================================================================
+        function triggerScreenFlash(colorCss, durationMs) {
+            screenFlash.style.backgroundColor = colorCss;
+            screenFlash.style.opacity = '1';
+            setTimeout(() => {
+                screenFlash.style.opacity = '0';
+            }, durationMs);
+        }
+
+        function triggerHitMarker(isHeadshot, isCivilian) {
+            if (isCivilian) {
+                hitMarker.style.color = '#f43f5e';
+            } else if (isHeadshot) {
+                hitMarker.style.color = '#fbbf24';
+            } else {
+                hitMarker.style.color = '#34d399';
+            }
+            hitMarker.classList.add('show');
+            setTimeout(() => {
+                hitMarker.classList.remove('show');
+            }, 140);
+        }
+
+        function spawnImpactSparks(point, hexColor) {
+            const geo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
+            const mat = new THREE.MeshBasicMaterial({ color: hexColor });
+            for (let i = 0; i < 8; i++) {
+                const mesh = new THREE.Mesh(geo, mat);
+                mesh.position.copy(point);
+                scene.add(mesh);
+                state.particles.push({
+                    mesh: mesh,
+                    vel: new THREE.Vector3(
+                        (Math.random() - 0.5) * 9,
+                        Math.random() * 6 + 2,
+                        (Math.random() - 0.5) * 9
+                    ),
+                    life: 0.45 + Math.random() * 0.25
+                });
+            }
+        }
+
+        function spawnBulletTracer(endPoint) {
+            const startPoint = camera.position.clone();
+            const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+            const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+            const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+            startPoint.addScaledVector(forward, 1.2).addScaledVector(right, 0.35).addScaledVector(up, -0.25);
+
+            const geo = new THREE.BufferGeometry().setFromPoints([startPoint, endPoint]);
+            const mat = new THREE.LineBasicMaterial({
+                color: 0xfef08a,
+                transparent: true,
+                opacity: 0.85
+            });
+            const line = new THREE.Line(geo, mat);
+            scene.add(line);
+            state.bulletTracers.push({ line: line, life: 0.16 });
+        }
+
+        function showScorePopup3D(worldPos, text, colorClass) {
+            const projected = worldPos.clone().project(camera);
+            if (projected.z > 1) return;
+
+            const x = (projected.x * 0.5 + 0.5) * window.innerWidth;
+            const y = (-projected.y * 0.5 + 0.5) * window.innerHeight;
+
+            const el = document.createElement('div');
+            el.className = `score-popup text-lg md:text-2xl ${colorClass}`;
+            el.style.left = `${x}px`;
+            el.style.top = `${y}px`;
+            el.textContent = text;
+
+            popupContainer.appendChild(el);
+            setTimeout(() => {
+                if (el.parentNode) el.parentNode.removeChild(el);
+            }, 1150);
+        }
+
+        // ============================================================================
+        // メインアニメーション・物理更新ループ
+        // ============================================================================
+        let lastTime = performance.now();
+
+        function updateGame(dt) {
+            if (state.status !== 'PLAYING') return;
+
+            // 1. 制限時間または経過時間カウント
+            state.elapsedTime += dt;
+            if (state.mode === '60S') {
+                state.timeLeft -= dt;
+                if (state.timeLeft <= 10.0) {
+                    hudTimer.classList.add('text-rose-500');
+                }
+                if (state.timeLeft <= 0) {
+                    state.timeLeft = 0;
+                    hudTimer.textContent = '0.0';
+                    endGame();
+                    return;
+                }
+                hudTimer.textContent = state.timeLeft.toFixed(1);
+            } else {
+                hudTimer.textContent = `${state.elapsedTime.toFixed(1)}s`;
+            }
+
+            // 2. 自然なスコープ手ブレ（倍率に応じて滑らかにスケール）
+            state.swayTime += dt * 1.85;
+            let swayAmp = 0;
+            if (state.zoomIndex > 0) {
+                swayAmp = state.zoomIndex === 1 ? 0.0022 : 0.0036;
+            }
+            const swayYaw = Math.sin(state.swayTime * 1.1) * swayAmp;
+            const swayPitch = Math.cos(state.swayTime * 1.65) * swayAmp * 0.75;
+
+            // リコイルの自然減衰
+            state.recoilPitch = THREE.MathUtils.lerp(state.recoilPitch, 0, dt * 9);
+            state.recoilYaw = THREE.MathUtils.lerp(state.recoilYaw, 0, dt * 9);
+
+            // カメラ回転へ反映
+            camera.rotation.y = state.yaw + state.recoilYaw + swayYaw;
+            camera.rotation.x = state.pitch + state.recoilPitch + swayPitch;
+
+            // スコープ内の距離計（レーザーレンジファインダー）更新
+            if (state.zoomIndex > 0) {
+                raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+                const hits = raycaster.intersectObjects(scene.children, true);
+                if (hits.length > 0) {
+                    const dist = Math.round(hits[0].distance);
+                    scopeDistText.textContent = `${dist} m`;
+                } else {
+                    scopeDistText.textContent = `-- m`;
+                }
+            }
+
+            // 3. マズルフラッシュ減衰
+            if (state.muzzleLightTimer > 0) {
+                state.muzzleLightTimer -= dt;
+                if (state.muzzleLightTimer <= 0) {
+                    muzzleLight.intensity = 0;
+                }
+            }
+
+            // 4. ターゲット出現タイマー
+            state.spawnTimer -= dt;
+            if (state.spawnTimer <= 0) {
+                spawnRandomTarget();
+                const tempo = (state.mode === '60S' && state.timeLeft < 20) ? 0.85 : 1.15;
+                state.spawnTimer = tempo + Math.random() * 0.5;
+            }
+
+            // 6. 各ターゲットのアニメーション・移動更新
+            for (let i = state.targets.length - 1; i >= 0; i--) {
+                const t = state.targets[i];
+                t.age += dt;
+
+                if (t.phase === 'POPPING_UP') {
+                    if (t.moveType === 'STATIC_POP') {
+                        t.bodyPivot.scale.y = Math.min(1, t.bodyPivot.scale.y + dt * 5.5);
+                        if (t.bodyPivot.scale.y >= 1) t.phase = 'ACTIVE';
+                    } else {
+                        t.phase = 'ACTIVE';
+                    }
+                } else if (t.phase === 'ACTIVE') {
+                    // 移動パターン処理
+                    if (t.moveType === 'PATROL_LR') {
+                        // 左右往復移動
+                        const offset = Math.sin(t.age * (t.moveSpeed / (t.moveRange * 0.45))) * t.moveRange;
+                        t.rootGroup.position.x = t.basePos.x + offset;
+                        // 進行方向へわずかに体を向ける
+                        const dir = Math.cos(t.age * (t.moveSpeed / (t.moveRange * 0.45)));
+                        t.bodyPivot.rotation.y = dir > 0 ? 0.35 : -0.35;
+                    } else if (t.moveType === 'PEEK_COVER') {
+                        // 遮蔽物の陰からひょっこり横へ飛び出す動き
+                        const peekProgress = Math.min(1, t.age * 2.2);
+                        const smooth = 1 - Math.pow(1 - peekProgress, 3);
+                        t.rootGroup.position.x = t.basePos.x + t.moveRange * smooth;
+                    }
+
+                    // 制限時間経過で撤退
+                    if (t.age >= t.lifeTime) {
+                        t.phase = 'HIDING';
+                    }
+                } else if (t.phase === 'HIDING') {
+                    if (t.moveType === 'PEEK_COVER') {
+                        t.rootGroup.position.x = THREE.MathUtils.lerp(t.rootGroup.position.x, t.basePos.x, dt * 5);
+                        if (Math.abs(t.rootGroup.position.x - t.basePos.x) < 0.15) {
+                            t.phase = 'DEAD';
+                        }
+                    } else {
+                        t.bodyPivot.scale.y -= dt * 5.0;
+                        if (t.bodyPivot.scale.y <= 0.05) {
+                            t.phase = 'DEAD';
+                        }
+                    }
+                } else if (t.phase === 'FALLING') {
+                    // 撃たれて後ろへバタンと倒れるアニメーション
+                    t.fallAngle += dt * 7.5;
+                    t.bodyPivot.rotation.x = -Math.min(Math.PI / 2, t.fallAngle);
+                    if (t.fallAngle >= Math.PI / 2 + 1.2) {
+                        t.phase = 'DEAD';
+                    }
+                }
+
+                if (t.phase === 'DEAD') {
+                    scene.remove(t.rootGroup);
+                    state.targets.splice(i, 1);
+                }
+            }
+
+            // 7. パーティクル（火花）更新
+            for (let i = state.particles.length - 1; i >= 0; i--) {
+                const p = state.particles[i];
+                p.life -= dt;
+                p.vel.y -= 14 * dt; // 重力
+                p.mesh.position.addScaledVector(p.vel, dt);
+                p.mesh.scale.setScalar(Math.max(0.01, p.life * 2));
+                if (p.life <= 0) {
+                    scene.remove(p.mesh);
+                    state.particles.splice(i, 1);
+                }
+            }
+
+            // 8. 弾道トレーサー（光の筋）フェードアウト
+            for (let i = state.bulletTracers.length - 1; i >= 0; i--) {
+                const tr = state.bulletTracers[i];
+                tr.life -= dt;
+                tr.line.material.opacity = Math.max(0, tr.life * 5);
+                if (tr.life <= 0) {
+                    scene.remove(tr.line);
+                    state.bulletTracers.splice(i, 1);
+                }
+            }
+        }
+
+        function animate(now) {
+            requestAnimationFrame(animate);
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+
+            // スタート画面背景ではカメラをゆっくりパンさせて3D射撃場を見せる
+            if (state.status === 'START') {
+                camera.rotation.y = Math.sin(now * 0.0003) * 0.25;
+                camera.rotation.x = -0.03;
+            } else {
+                updateGame(dt);
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        // 初期UIセットアップとアニメーション開始
+        window.onload = function () {
+            hudZoomBadge.textContent = ZOOM_LEVELS[0].label;
+            lastTime = performance.now();
+            requestAnimationFrame(animate);
+            renderer.render(scene, camera);
+        }
+
+        // ============================================================================
+        // レイキャスター・HUD更新・ゲーム制御・イベントリスナー
+        // ============================================================================
+        const raycaster = new THREE.Raycaster();
+
+        function updateHUD() {
+            hudScore.textContent = state.score;
+            hudKills.textContent = state.enemiesKilled;
+            hudHs.textContent = state.headshots;
+            hudCiv.textContent = state.civiliansHit;
+
+            const acc = state.shotsFired > 0
+                ? Math.round((state.shotsHit / state.shotsFired) * 100)
+                : 100;
+            hudAcc.textContent = `${acc}%`;
+
+            if (state.combo >= 2) {
+                hudCombo.textContent = `x${state.combo} COMBO`;
+                hudCombo.classList.remove('hidden');
+            } else {
+                hudCombo.classList.add('hidden');
+            }
+
+            const z = ZOOM_LEVELS[state.zoomIndex];
+            hudZoomBadge.textContent = z.label;
+            scopeZoomText.textContent = z.label;
+        }
+
+        function setZoom(index) {
+            state.zoomIndex = index % ZOOM_LEVELS.length;
+            const z = ZOOM_LEVELS[state.zoomIndex];
+            camera.fov = z.fov;
+            camera.updateProjectionMatrix();
+
+            if (state.zoomIndex > 0) {
+                scopeOverlay.classList.add('active');
+                hipCrosshair.style.opacity = '0';
+            } else {
+                scopeOverlay.classList.remove('active');
+                hipCrosshair.style.opacity = '1';
+            }
+            sfx.playZoom();
+            updateHUD();
+        }
+
+        function cycleZoom() {
+            if (state.status !== 'PLAYING') return;
+            setZoom(state.zoomIndex + 1);
+        }
+
+        function fireShot() {
+            if (state.status !== 'PLAYING') return;
+            sfx.init();
+            sfx.playGunshot();
+
+            state.shotsFired++;
+            state.recoilPitch += state.zoomIndex === 0 ? 0.025 : 0.014;
+            state.recoilYaw += (Math.random() - 0.5) * 0.008;
+            muzzleLight.intensity = 6.0;
+            state.muzzleLightTimer = 0.06;
+            triggerScreenFlash('rgba(255, 220, 150, 0.22)', 55);
+
+            // 画面中央へレイを飛ばして命中判定
+            raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+            const activeHitMeshes = [];
+            state.targets.forEach(t => {
+                if (t.phase === 'POPPING_UP' || t.phase === 'ACTIVE') {
+                    t.hitMeshes.forEach(m => activeHitMeshes.push(m));
+                }
+            });
+
+            const allTargetsAndWalls = [...activeHitMeshes, ...rangeObstacles];
+            const hits = raycaster.intersectObjects(allTargetsAndWalls, false);
+
+            if (hits.length > 0) {
+                const hit = hits[0];
+                spawnBulletTracer(hit.point);
+
+                const hitTarget = hit.object.userData && hit.object.userData.target;
+                if (hitTarget) {
+                    const part = hit.object.userData.part;
+                    hitTarget.phase = 'FALLING';
+
+                    if (hitTarget.isEnemy) {
+                        state.shotsHit++;
+                        state.enemiesKilled++;
+                        state.combo++;
+
+                        const isHeadshot = part === 'HEAD';
+                        if (isHeadshot) state.headshots++;
+
+                        const basePoints = isHeadshot ? 200 : 100;
+                        const distBonus = Math.floor(hitTarget.distance / 25) * 20;
+                        const comboBonus = Math.min(100, (state.combo - 1) * 15);
+                        const gained = basePoints + distBonus + comboBonus;
+                        state.score += gained;
+
+                        sfx.playHitEnemy(isHeadshot);
+                        triggerHitMarker(isHeadshot, false);
+                        spawnImpactSparks(hit.point, isHeadshot ? 0xfbbf24 : 0x34d399);
+                        showScorePopup3D(
+                            hit.point,
+                            isHeadshot ? `HEADSHOT! +${gained}` : `+${gained}`,
+                            isHeadshot ? 'text-amber-400' : 'text-emerald-400'
+                        );
+                    } else {
+                        state.civiliansHit++;
+                        state.combo = 0;
+                        state.score -= 150;
+
+                        sfx.playHitCivilian();
+                        triggerHitMarker(false, true);
+                        triggerScreenFlash('rgba(244, 63, 94, 0.35)', 180);
+                        spawnImpactSparks(hit.point, 0xf43f5e);
+                        showScorePopup3D(hit.point, '市民誤射! -150', 'text-rose-500');
+                    }
+                } else {
+                    spawnImpactSparks(hit.point, 0x94a3b8);
+                }
+            } else {
+                const farPoint = new THREE.Vector3(0, 0, -120).applyQuaternion(camera.quaternion).add(camera.position);
+                spawnBulletTracer(farPoint);
+            }
+
+            updateHUD();
+        }
+
+        function clearAllTargets() {
+            state.targets.forEach(t => scene.remove(t.rootGroup));
+            state.targets = [];
+            state.particles.forEach(p => scene.remove(p.mesh));
+            state.particles = [];
+            state.bulletTracers.forEach(tr => scene.remove(tr.line));
+            state.bulletTracers = [];
+        }
+
+        function resetGameState() {
+            clearAllTargets();
+            state.score = 0;
+            state.combo = 0;
+            state.timeLeft = GAME_DURATION;
+            state.elapsedTime = 0;
+            state.shotsFired = 0;
+            state.shotsHit = 0;
+            state.enemiesKilled = 0;
+            state.headshots = 0;
+            state.civiliansHit = 0;
+            state.yaw = 0;
+            state.pitch = 0;
+            state.recoilPitch = 0;
+            state.recoilYaw = 0;
+            state.spawnTimer = 0.2;
+
+            hudTimer.classList.remove('text-rose-500');
+            if (state.mode === '60S') {
+                hudModeLabel.textContent = 'TIME LEFT';
+                hudTimer.textContent = GAME_DURATION.toFixed(1);
+            } else {
+                hudModeLabel.textContent = 'ELAPSED';
+                hudTimer.textContent = '0.0s';
+            }
+
+            setZoom(0);
+            updateHUD();
+        }
+
+        function requestPointerLockSafe() {
+            if (canvas.requestPointerLock) {
+                try {
+                    const res = canvas.requestPointerLock();
+                    if (res && typeof res.catch === 'function') res.catch(() => {});
+                } catch (e) {}
+            }
+        }
+
+        function startGame() {
+            sfx.init();
+            resetGameState();
+            state.status = 'PLAYING';
+            startScreen.classList.add('hidden');
+            pauseScreen.classList.add('hidden');
+            resultScreen.classList.add('hidden');
+            hud.classList.remove('hidden');
+            hud.classList.add('flex');
+            document.getElementById('mobile-controls').classList.remove('hidden');
+            spawnRandomTarget();
+            spawnRandomTarget();
+            requestPointerLockSafe();
+        }
+
+        function pauseGame() {
+            if (state.status !== 'PLAYING') return;
+            state.status = 'PAUSED';
+            pauseScreen.classList.remove('hidden');
+            pauseScreen.classList.add('flex');
+            if (document.pointerLockElement === canvas && document.exitPointerLock) {
+                document.exitPointerLock();
+            }
+        }
+
+        function resumeGame() {
+            if (state.status !== 'PAUSED') return;
+            state.status = 'PLAYING';
+            pauseScreen.classList.add('hidden');
+            pauseScreen.classList.remove('flex');
+            requestPointerLockSafe();
+        }
+
+        function endGame() {
+            state.status = 'RESULT';
+            if (document.pointerLockElement === canvas && document.exitPointerLock) {
+                document.exitPointerLock();
+            }
+            scopeOverlay.classList.remove('active');
+            hipCrosshair.style.opacity = '0';
+            hud.classList.add('hidden');
+            hud.classList.remove('flex');
+            pauseScreen.classList.add('hidden');
+            pauseScreen.classList.remove('flex');
+            document.getElementById('mobile-controls').classList.add('hidden');
+
+            const acc = state.shotsFired > 0
+                ? Math.round((state.shotsHit / state.shotsFired) * 100)
+                : 0;
+
+            document.getElementById('res-score').textContent = state.score;
+            document.getElementById('res-kills').textContent = state.enemiesKilled;
+            document.getElementById('res-hs').textContent = state.headshots;
+            document.getElementById('res-civ').textContent = state.civiliansHit;
+            document.getElementById('res-acc').textContent = `${acc}%`;
+
+            let rank = 'C';
+            let title = 'さらなる訓練が必要です';
+            if (state.score >= 2200 && state.civiliansHit === 0) {
+                rank = 'S';
+                title = '伝説のマスタースナイパー';
+            } else if (state.score >= 1400) {
+                rank = 'A';
+                title = '凄腕のタクティカルスナイパー';
+            } else if (state.score >= 700) {
+                rank = 'B';
+                title = '優秀なマークスマン';
+            }
+            document.getElementById('res-rank').textContent = rank;
+            document.getElementById('res-title').textContent = title;
+
+            resultScreen.classList.remove('hidden');
+            resultScreen.classList.add('flex');
+        }
+
+        // --- モード選択ボタン ---
+        const btnMode60s = document.getElementById('mode-60s');
+        const btnModeEndless = document.getElementById('mode-endless');
+
+        function setModeUI(mode) {
+            state.mode = mode;
+            if (mode === '60S') {
+                btnMode60s.className = 'flex-1 py-2.5 px-3 rounded-xl border-2 border-amber-400 bg-amber-500/15 text-amber-300 font-bold text-xs md:text-sm cursor-pointer transition';
+                btnModeEndless.className = 'flex-1 py-2.5 px-3 rounded-xl border border-slate-700 bg-slate-800/70 text-slate-300 font-bold text-xs md:text-sm cursor-pointer transition hover:border-slate-500';
+            } else {
+                btnModeEndless.className = 'flex-1 py-2.5 px-3 rounded-xl border-2 border-amber-400 bg-amber-500/15 text-amber-300 font-bold text-xs md:text-sm cursor-pointer transition';
+                btnMode60s.className = 'flex-1 py-2.5 px-3 rounded-xl border border-slate-700 bg-slate-800/70 text-slate-300 font-bold text-xs md:text-sm cursor-pointer transition hover:border-slate-500';
+            }
+        }
+
+        btnMode60s.addEventListener('click', () => setModeUI('60S'));
+        btnModeEndless.addEventListener('click', () => setModeUI('ENDLESS'));
+
+        // --- ボタンイベント ---
+        document.getElementById('btn-start').addEventListener('click', startGame);
+        document.getElementById('btn-resume').addEventListener('click', resumeGame);
+        document.getElementById('btn-finish-pause').addEventListener('click', endGame);
+        document.getElementById('btn-restart-pause').addEventListener('click', startGame);
+        document.getElementById('btn-retry').addEventListener('click', startGame);
+        document.getElementById('btn-mute-hud').addEventListener('click', toggleMute);
+        btnMuteStart.addEventListener('click', toggleMute);
+        document.getElementById('btn-mobile-scope').addEventListener('click', (e) => {
+            e.stopPropagation();
+            cycleZoom();
+        });
+        document.getElementById('btn-mobile-fire').addEventListener('click', (e) => {
+            e.stopPropagation();
+            fireShot();
+        });
+
+        // --- マウス・キーボード・タッチ入力 ---
+        window.addEventListener('mousemove', (e) => {
+            if (state.status !== 'PLAYING') return;
+            if (document.pointerLockElement === canvas) {
+                const sens = ZOOM_LEVELS[state.zoomIndex].sens;
+                state.yaw -= e.movementX * sens;
+                state.pitch -= e.movementY * sens;
+                state.yaw = Math.max(-0.95, Math.min(0.95, state.yaw));
+                state.pitch = Math.max(-0.45, Math.min(0.55, state.pitch));
+            }
+        });
+
+        canvas.addEventListener('mousedown', (e) => {
+            if (state.status !== 'PLAYING') return;
+            if (document.pointerLockElement !== canvas) {
+                requestPointerLockSafe();
+            }
+            if (e.button === 0) {
+                fireShot();
+            } else if (e.button === 2) {
+                cycleZoom();
+            }
+        });
+
+        window.addEventListener('contextmenu', (e) => {
+            if (state.status === 'PLAYING') e.preventDefault();
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (state.status === 'PLAYING') {
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    cycleZoom();
+                } else if (e.code === 'KeyF') {
+                    fireShot();
+                } else if (e.code === 'Escape') {
+                    pauseGame();
+                }
+            } else if (state.status === 'PAUSED' && e.code === 'Escape') {
+                resumeGame();
+            }
+        });
+
+        document.addEventListener('pointerlockchange', () => {
+            if (state.status === 'PLAYING' && document.pointerLockElement !== canvas) {
+                pauseGame();
+            }
+        });
+
+        // タッチドラッグでの視点操作（モバイル対応）
+        let lastTouchX = null;
+        let lastTouchY = null;
+        canvas.addEventListener('touchstart', (e) => {
+            if (state.status !== 'PLAYING') return;
+            if (e.touches.length === 1) {
+                lastTouchX = e.touches[0].clientX;
+                lastTouchY = e.touches[0].clientY;
+            }
+        }, { passive: true });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (state.status !== 'PLAYING' || e.touches.length !== 1) return;
+            const dx = e.touches[0].clientX - lastTouchX;
+            const dy = e.touches[0].clientY - lastTouchY;
+            lastTouchX = e.touches[0].clientX;
+            lastTouchY = e.touches[0].clientY;
+            const sens = ZOOM_LEVELS[state.zoomIndex].sens * 2.2;
+            state.yaw = Math.max(-0.95, Math.min(0.95, state.yaw - dx * sens));
+            state.pitch = Math.max(-0.45, Math.min(0.55, state.pitch - dy * sens));
+        }, { passive: true });
+
+        // リサイズ対応
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // 初期UIセットアップとアニメーション開始
+        window.onload = function () {
+            hudZoomBadge.textContent = ZOOM_LEVELS[0].label;
+            lastTime = performance.now();
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>

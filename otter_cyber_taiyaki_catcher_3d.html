@@ -1,0 +1,3082 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>メカカワウソのサイバーたい焼きキャッチャー</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'M PLUS Rounded 1c', sans-serif;
+      background: #02141c;
+      overflow: hidden;
+      width: 100vw;
+      height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #game-wrapper {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      max-width: 100%;
+      max-height: 100%;
+      overflow: hidden;
+      background: linear-gradient(180deg, #06283d 0%, #0d4b6e 50%, #146c94 100%);
+    }
+
+    #threeCanvas, #gameCanvas {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    #threeCanvas {
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    #gameCanvas {
+      z-index: 2;
+      touch-action: none;
+      cursor: crosshair;
+      background: transparent;
+    }
+
+    /* HUD オーバーレイ */
+    .hud-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-box {
+      background: rgba(6, 28, 44, 0.78);
+      backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(56, 189, 248, 0.45);
+      border-radius: 16px;
+      padding: 6px 14px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+      pointer-events: auto;
+    }
+
+    /* スタート / リザルト画面モーダル */
+    .modal-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(2, 16, 28, 0.65);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+      padding: 12px;
+      transition: opacity 0.25s ease, background 0.3s ease;
+    }
+
+    .modal-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* ダンス鑑賞モード時は背景を完全に透明にし、カードを画面上部（少し下げた位置）に小さく配置 */
+    .modal-overlay.dance-mode {
+      background: transparent;
+      backdrop-filter: none;
+      align-items: flex-start;
+      padding-top: 88px;
+      pointer-events: none;
+    }
+
+    .modal-card {
+      background: linear-gradient(180deg, rgba(10, 36, 56, 0.94) 0%, rgba(6, 22, 36, 0.96) 100%);
+      border: 2px solid rgba(56, 189, 248, 0.55);
+      border-radius: 24px;
+      padding: 18px 20px;
+      max-width: 440px;
+      width: 100%;
+      max-height: 92dvh;
+      overflow-y: auto;
+      text-align: center;
+      color: #f0f9ff;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.6), 0 0 25px rgba(14, 165, 233, 0.25);
+      animation: popIn 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+      pointer-events: auto;
+    }
+
+    .modal-overlay.dance-mode .modal-card {
+      max-width: 340px;
+      padding: 8px 12px;
+      border-radius: 16px;
+      background: rgba(6, 22, 36, 0.82);
+      backdrop-filter: blur(8px);
+    }
+
+    .modal-overlay.dance-mode #resultHeader {
+      display: none;
+    }
+
+    .modal-overlay.dance-mode .score-summary-box {
+      padding: 4px 8px;
+      margin-bottom: 6px;
+    }
+
+    .modal-overlay.dance-mode #finalScore {
+      font-size: 1.1rem;
+    }
+
+    .modal-overlay.dance-mode #finalBestScore {
+      font-size: 1rem;
+    }
+
+    .modal-overlay.dance-mode .btn-primary,
+    .modal-overlay.dance-mode .btn-dance {
+      padding: 6px 12px;
+      font-size: 0.82rem;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.88) translateY(12px); opacity: 0; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+
+    .btn-primary {
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+      color: #fff;
+      font-weight: 900;
+      border-radius: 9999px;
+      padding: 11px 26px;
+      font-size: 1.05rem;
+      border: 2px solid #bae6fd;
+      box-shadow: 0 5px 0 #0369a1, 0 10px 20px rgba(2, 132, 199, 0.45);
+      transition: transform 0.1s, box-shadow 0.1s;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 7px 0 #0369a1, 0 14px 24px rgba(2, 132, 199, 0.55);
+    }
+
+    .btn-primary:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #0369a1, 0 4px 10px rgba(2, 132, 199, 0.4);
+    }
+
+    .btn-dance {
+      background: linear-gradient(180deg, #f472b6 0%, #db2777 100%);
+      color: #fff;
+      font-weight: 900;
+      border-radius: 9999px;
+      padding: 10px 18px;
+      font-size: 0.95rem;
+      border: 2px solid #fbcfe8;
+      box-shadow: 0 4px 0 #9d174d;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.1s;
+    }
+
+    .btn-dance:active {
+      transform: translateY(2px);
+    }
+
+    .icon-btn {
+      background: rgba(6, 28, 44, 0.85);
+      border: 1.5px solid rgba(56, 189, 248, 0.5);
+      color: #e0f2fe;
+      border-radius: 9999px;
+      width: 40px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+      pointer-events: auto;
+      transition: transform 0.15s;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.92);
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { transform: scale(1); text-shadow: 0 0 12px rgba(56, 189, 248, 0.8); }
+      50% { transform: scale(1.06); text-shadow: 0 0 22px rgba(244, 114, 182, 0.95); }
+    }
+
+    .dance-banner {
+      animation: pulseGlow 1.1s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="game-wrapper">
+    <!-- 3D レンダリング用 Canvas (川・メカカワウソ・たい焼き・障害物) -->
+    <canvas id="threeCanvas"></canvas>
+    <!-- 2D エフェクト用 Canvas (スコアポップ・水しぶき・ダンス紙吹雪) -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD (スコア・ライフ・サウンド切替) -->
+    <div class="hud-layer">
+      <div class="flex flex-wrap gap-2 items-center">
+        <div class="hud-box flex items-center gap-2">
+          <span class="text-xs font-bold text-sky-300">SCORE</span>
+          <span id="scoreDisplay" class="text-xl sm:text-2xl font-black text-white tracking-tight">0</span>
+        </div>
+        <div class="hud-box flex items-center gap-1.5">
+          <span class="text-xs font-bold text-amber-300">BEST</span>
+          <span id="bestScoreDisplay" class="text-base sm:text-lg font-black text-amber-400">0</span>
+        </div>
+        <div id="comboBadge" class="hud-box bg-sky-500/90 border-sky-200 hidden">
+          <span id="comboText" class="text-xs sm:text-sm font-black text-white">2 COMBO!</span>
+        </div>
+        <div id="cyberShieldBadge" class="hud-box bg-cyan-500/90 border-cyan-200 hidden">
+          <span id="cyberShieldText" class="text-xs sm:text-sm font-black text-white">⚡ 5.0s</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <div class="hud-box flex items-center gap-1" id="livesContainer" aria-label="ライフ">
+          <span class="text-base sm:text-lg">❤️</span>
+          <span class="text-base sm:text-lg">❤️</span>
+          <span class="text-base sm:text-lg">❤️</span>
+        </div>
+        <button id="muteBtn" class="icon-btn" title="サウンド切替" aria-label="サウンド切替">
+          <svg id="soundOnIcon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>
+          <svg id="soundOffIcon" class="hidden" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- スタート画面 -->
+    <div id="startModal" class="modal-overlay">
+      <div class="modal-card">
+        <div class="inline-block bg-sky-500/20 border border-sky-400/50 text-sky-300 font-black text-xs px-3 py-1 rounded-full mb-1.5">
+          3D CYBER RIVER ACTION
+        </div>
+        <h1 class="text-xl sm:text-2xl font-black text-white mb-1.5 tracking-tight">
+          メカカワウソの<br><span class="text-sky-400">サイバーたい焼きキャッチャー</span>
+        </h1>
+        <p class="text-xs sm:text-sm text-sky-100/90 mb-3 leading-relaxed">
+          3Dの渓流を奥から流れてくる「たい焼き」をキャッチしよう！<br>
+          <strong class="text-pink-400">ハイスコア更新で歓喜の「カワウソダンス」披露！</strong>
+        </p>
+
+        <!-- アイテム説明 -->
+        <div class="grid grid-cols-2 gap-1.5 text-left bg-slate-900/75 p-2.5 rounded-xl border border-sky-500/30 mb-3 text-xs">
+          <div class="flex items-center gap-2 bg-slate-800/60 p-1.5 rounded-lg">
+            <svg width="26" height="20" viewBox="0 0 36 26" class="shrink-0">
+              <path d="M2,13 L9,5 L9,21 Z" fill="#d9822b" stroke="#8c4a12" stroke-width="1.5"/>
+              <ellipse cx="21" cy="13" rx="13" ry="9" fill="#d9822b" stroke="#8c4a12" stroke-width="1.5"/>
+              <circle cx="28" cy="11" r="1.8" fill="#3e2723"/>
+            </svg>
+            <div>
+              <div class="font-bold text-amber-300 leading-tight">あんこ (+100)</div>
+              <div class="text-slate-300 text-[10px]">茶色の定番たい焼き</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 bg-slate-800/60 p-1.5 rounded-lg">
+            <svg width="26" height="20" viewBox="0 0 36 26" class="shrink-0">
+              <path d="M2,13 L9,5 L9,21 Z" fill="#f5b041" stroke="#b45309" stroke-width="1.5"/>
+              <ellipse cx="21" cy="13" rx="13" ry="9" fill="#f5b041" stroke="#b45309" stroke-width="1.5"/>
+              <circle cx="28" cy="11" r="1.8" fill="#3e2723"/>
+            </svg>
+            <div>
+              <div class="font-bold text-orange-300 leading-tight">カスタード (+200)</div>
+              <div class="text-slate-300 text-[10px]">山吹色の甘いたい焼き</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 bg-slate-800/60 p-1.5 rounded-lg">
+            <svg width="26" height="20" viewBox="0 0 36 26" class="shrink-0">
+              <path d="M2,13 L9,5 L9,21 Z" fill="#00b8ff" stroke="#7dd3fc" stroke-width="1.5"/>
+              <ellipse cx="21" cy="13" rx="13" ry="9" fill="#00b8ff" stroke="#7dd3fc" stroke-width="1.5"/>
+              <circle cx="28" cy="11" r="2" fill="#e0f7fa"/>
+            </svg>
+            <div>
+              <div class="font-bold text-sky-300 leading-tight">サイバー (+300)</div>
+              <div class="text-slate-300 text-[10px]">青く光る魚！5秒間無敵⚡</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 bg-slate-800/60 p-1.5 rounded-lg">
+            <svg width="26" height="20" viewBox="0 0 36 26" class="shrink-0">
+              <path d="M2,13 L9,5 L9,21 Z" fill="#ffd700" stroke="#fef08a" stroke-width="1.5"/>
+              <ellipse cx="21" cy="13" rx="13" ry="9" fill="#ffd700" stroke="#fef08a" stroke-width="1.5"/>
+              <circle cx="28" cy="11" r="1.8" fill="#3e2723"/>
+            </svg>
+            <div>
+              <div class="font-bold text-yellow-300 leading-tight">黄金 (+500)</div>
+              <div class="text-slate-300 text-[10px]">輝く金魚！❤️1回復</div>
+            </div>
+          </div>
+          <div class="col-span-2 flex items-center gap-2 bg-rose-950/45 border border-rose-500/30 p-1.5 rounded-lg">
+            <div class="flex items-center gap-1 shrink-0">
+              <!-- 流木・空き缶・トゲウニ・落雷のミニ図解 -->
+              <svg width="52" height="22" viewBox="0 0 72 28">
+                <!-- 流木 -->
+                <rect x="2" y="10" width="20" height="8" rx="3" fill="#6d4c41" stroke="#d7ccc8" stroke-width="1.2"/>
+                <!-- 空き缶 -->
+                <rect x="26" y="6" width="11" height="16" rx="2" fill="#e53935" stroke="#cfd8dc" stroke-width="1.2"/>
+                <!-- トゲウニ -->
+                <circle cx="48" cy="14" r="5.5" fill="#4a148c" stroke="#c084fc" stroke-width="1.2"/>
+                <line x1="48" y1="5" x2="48" y2="23" stroke="#7e22ce" stroke-width="1.5"/>
+                <line x1="39" y1="14" x2="57" y2="14" stroke="#7e22ce" stroke-width="1.5"/>
+                <!-- 落雷 -->
+                <polygon points="65,3 60,14 65,14 61,25 70,12 65,12" fill="#facc15"/>
+              </svg>
+            </div>
+            <div>
+              <div class="font-bold text-rose-300 leading-tight">危険！流木・赤い缶・紫ウニ・落雷⚡・両岸の岩</div>
+              <div class="text-slate-300 text-[10px]">ぶつかる＆川の端に寄りすぎるとダメージ！</div>
+            </div>
+          </div>
+          <div class="col-span-2 flex items-center gap-2 bg-emerald-950/50 border border-emerald-500/35 p-1.5 rounded-lg">
+            <svg width="34" height="22" viewBox="0 0 46 28" class="shrink-0">
+              <path d="M4,15 Q16,8 28,11 L43,7 L34,14 L43,21 L28,18 Q16,22 4,15 Z" fill="#1b5e20" stroke="#9ccc65" stroke-width="1.3"/>
+              <polygon points="31,11 33,14 35,11" fill="#ffffff"/>
+              <polygon points="36,10 38,13 40,10" fill="#ffffff"/>
+              <polygon points="32,18 34,15 36,18" fill="#ffffff"/>
+              <circle cx="25" cy="10" r="2.2" fill="#ffea00"/>
+            </svg>
+            <div>
+              <div class="font-bold text-emerald-300 leading-tight">5000点ごとに巨大ワニ出現！四季も変化🌸🌻🍁❄️</div>
+              <div class="text-slate-300 text-[10px]">鋭い牙で口をぱくぱく！通過すると季節が変わるよ</div>
+            </div>
+          </div>
+        </div>
+
+      <div class="text-[11px] font-bold text-sky-200 bg-sky-900/50 py-1.5 px-3 rounded-lg mb-4">
+          操作：左右・上下にドラッグ / マウス移動 / 矢印・WASDキー
+        </div>
+
+        <button id="startBtn" class="btn-primary w-full">
+          <span>泳ぎはじめる！</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ゲームオーバー / ハイスコアダンス画面 -->
+    <div id="gameOverModal" class="modal-overlay hidden">
+      <div class="modal-card">
+        <div id="danceBanner" class="hidden mb-1">
+          <span class="dance-banner inline-block text-sm sm:text-base font-black text-pink-300">
+            🎉 NEW HIGH SCORE! カワウソダンス中 🎉
+          </span>
+        </div>
+
+        <div id="resultHeader">
+          <h2 id="gameOverTitle" class="text-xl sm:text-2xl font-black text-white mb-0.5">ゲームオーバー</h2>
+          <p id="resultMessage" class="text-xs text-sky-200 mb-2">また川を泳いでたい焼きを集めよう！</p>
+        </div>
+
+        <div class="score-summary-box bg-slate-900/80 rounded-xl p-2.5 mb-3 border border-sky-500/35 flex justify-around items-center">
+          <div>
+            <div class="text-[11px] font-bold text-sky-300">今回のスコア</div>
+            <div id="finalScore" class="text-xl sm:text-2xl font-black text-white">0</div>
+          </div>
+          <div class="h-7 w-px bg-sky-500/30"></div>
+          <div>
+            <div class="text-[11px] font-bold text-amber-300">ハイスコア</div>
+            <div id="finalBestScore" class="text-lg sm:text-xl font-black text-amber-400">0</div>
+          </div>
+        </div>
+
+        <div class="flex gap-2 justify-center">
+          <button id="retryBtn" class="btn-primary flex-1">
+            <span>もう一度泳ぐ</span>
+          </button>
+          <button id="dancePreviewBtn" class="btn-dance" title="カワウソダンスを見る">
+            <span>💃 ダンス</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Web Audio API を使った効果音・リアルタイムBGM生成クラス
+     * - 通常時：軽快なリズムの楽し気な音楽
+     * - ワニ出現時：ハラハラする緊張感ある音楽
+     * - サイバー無敵時：テンポアップした音楽
+     */
+    class SoundManager {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.bgmMode = 'none'; // 'none' | 'normal' | 'croc' | 'invincible'
+        this.stepIndex = 0;
+        this.nextNoteTime = 0;
+        this.schedulerTimer = null;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContext) return null;
+          this.ctx = new AudioContext();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        return this.ctx;
+      }
+
+      unlockOnGesture() {
+        const ctx = this.init();
+        if (!ctx || this.muted) return;
+        // 無音ショートバッファを再生してiOS/ブラウザの音声ロックを確実に解除
+        const buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
+        const src = ctx.createBufferSource();
+        src.buffer = buffer;
+        src.connect(ctx.destination);
+        src.start(0);
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        if (this.muted) {
+          this.stopBgmLoop();
+        } else {
+          this.init();
+          if (this.bgmMode !== 'none') {
+            this.startBgmLoop();
+          }
+        }
+        return this.muted;
+      }
+
+      playToneAt(freq, type, duration, vol = 0.14, startTime = null, slideTo = null) {
+        if (this.muted) return;
+        const ctx = this.init();
+        if (!ctx) return;
+
+        const now = startTime !== null ? startTime : ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) {
+          osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+        }
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(vol, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      playTone(freq, type, duration, vol = 0.14, slideTo = null) {
+        if (this.muted) return;
+        const ctx = this.init();
+        if (!ctx) return;
+        this.playToneAt(freq, type, duration, vol, ctx.currentTime, slideTo);
+      }
+
+      setBgmMode(mode) {
+        if (this.bgmMode === mode) {
+          if (!this.muted && mode !== 'none' && !this.schedulerTimer) {
+            this.startBgmLoop();
+          }
+          return;
+        }
+        this.bgmMode = mode;
+        this.stepIndex = 0;
+        if (mode === 'none') {
+          this.stopBgmLoop();
+        } else if (!this.muted) {
+          this.startBgmLoop();
+        }
+      }
+
+      getStepIntervalSec() {
+        // 1ステップあたりの間隔（秒）：無敵時はテンポを速くする
+        if (this.bgmMode === 'invincible') {
+          return 0.115; // 約130bpm相当の16分音符疾走感
+        }
+        if (this.bgmMode === 'croc') {
+          return 0.155; // ハラハラする緊迫リズム
+        }
+        return 0.175; // 軽快なリズムの楽し気な音楽
+      }
+
+      startBgmLoop() {
+        this.stopBgmLoop();
+        if (this.muted || this.bgmMode === 'none') return;
+        const ctx = this.init();
+        if (!ctx) return;
+
+        this.nextNoteTime = ctx.currentTime + 0.04;
+
+        this.schedulerTimer = setInterval(() => {
+          if (this.muted || this.bgmMode === 'none' || !this.ctx) return;
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+
+          const stepSec = this.getStepIntervalSec();
+          while (this.nextNoteTime < this.ctx.currentTime + 0.14) {
+            this.scheduleStep(this.stepIndex, this.nextNoteTime, stepSec);
+            this.nextNoteTime += stepSec;
+            this.stepIndex++;
+          }
+        }, 45);
+      }
+
+      stopBgmLoop() {
+        if (this.schedulerTimer) {
+          clearInterval(this.schedulerTimer);
+          this.schedulerTimer = null;
+        }
+      }
+
+      scheduleStep(step, time, stepSec) {
+        if (this.bgmMode === 'croc') {
+          // 巨大ワニ出現時：ハラハラする緊張感あるメロディ＆ベース
+          const tenseLead = [
+            523.25, 0, 554.37, 523.25, 466.16, 0, 523.25, 587.33,
+            622.25, 0, 587.33, 523.25, 493.88, 0, 466.16, 440.00
+          ];
+          const tenseBass = [
+            130.81, 130.81, 138.59, 130.81, 116.54, 116.54, 130.81, 146.83,
+            155.56, 155.56, 146.83, 130.81, 123.47, 123.47, 116.54, 110.00
+          ];
+          const leadFreq = tenseLead[step % tenseLead.length];
+          const bassFreq = tenseBass[step % tenseBass.length];
+
+          if (leadFreq > 0) {
+            this.playToneAt(leadFreq, 'sawtooth', stepSec * 0.85, 0.065, time);
+          }
+          if (step % 2 === 0 && bassFreq > 0) {
+            this.playToneAt(bassFreq, 'triangle', stepSec * 1.4, 0.11, time);
+          }
+          if (step % 2 === 1) {
+            this.playToneAt(160, 'square', stepSec * 0.35, 0.03, time, 75);
+          }
+          return;
+        }
+
+        // 通常時＆サイバー無敵時：軽快なリズムの楽し気な音楽（無敵時はテンポが速くなる）
+        const cheerfulLead = [
+          523.25, 659.25, 783.99, 659.25, 880.00, 783.99, 659.25, 587.33,
+          523.25, 659.25, 783.99, 1046.50, 987.77, 880.00, 783.99, 659.25,
+          587.33, 698.46, 880.00, 783.99, 698.46, 587.33, 659.25, 783.99,
+          880.00, 1046.50, 880.00, 783.99, 659.25, 587.33, 523.25, 0
+        ];
+        const cheerfulBass = [
+          130.81, 0, 196.00, 0, 220.00, 0, 196.00, 0,
+          130.81, 0, 196.00, 0, 174.61, 0, 196.00, 0,
+          146.83, 0, 220.00, 0, 174.61, 0, 196.00, 0,
+          220.00, 0, 196.00, 0, 130.81, 0, 196.00, 0
+        ];
+
+        const idx = step % cheerfulLead.length;
+        const leadFreq = cheerfulLead[idx];
+        const bassFreq = cheerfulBass[idx];
+        const isInvincible = this.bgmMode === 'invincible';
+
+        if (leadFreq > 0) {
+          this.playToneAt(
+            leadFreq,
+            isInvincible ? 'square' : 'triangle',
+            stepSec * 0.88,
+            isInvincible ? 0.068 : 0.085,
+            time
+          );
+        }
+        if (bassFreq > 0) {
+          this.playToneAt(bassFreq, 'sine', stepSec * 1.5, 0.11, time);
+        }
+        // 軽快なハイハット＆キック風アクセント
+        if (step % 4 === 0) {
+          this.playToneAt(115, 'sine', stepSec * 0.7, 0.09, time, 48);
+        } else if (step % 2 === 1) {
+          this.playToneAt(isInvincible ? 2400 : 1800, 'triangle', stepSec * 0.25, 0.025, time);
+        }
+      }
+
+      playCatch(variant = 'anko', combo = 1) {
+        if (this.muted) return;
+        const pitchBoost = Math.min(combo * 18, 180);
+        // カワウソの可愛い「キューッ、キューッ！」鳴き声（2回連続のピッチベンド）
+        const squeak = (delay, baseFreq) => {
+          setTimeout(() => {
+            if (this.muted) return;
+            const ctx = this.init();
+            if (!ctx) return;
+            const now = ctx.currentTime;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(baseFreq, now);
+            osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.48, now + 0.045);
+            osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.15, now + 0.11);
+
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.22, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.125);
+          }, delay);
+        };
+
+        // 1回目「キューッ」・2回目「キューッ！」
+        squeak(0, 920 + pitchBoost);
+        squeak(115, 1080 + pitchBoost);
+
+        // レアたい焼きは追加でキラキラ音も鳴らす
+        if (variant === 'golden') {
+          setTimeout(() => this.playTone(1318.5, 'triangle', 0.18, 0.16), 210);
+        } else if (variant === 'cyber') {
+          setTimeout(() => this.playTone(1480, 'sine', 0.15, 0.14), 210);
+        }
+      }
+
+      playThunderWarning() {
+        this.playTone(110, 'sawtooth', 0.35, 0.09, 75);
+      }
+
+      playThunderStrike() {
+        this.playTone(320, 'sawtooth', 0.28, 0.25, 48);
+        setTimeout(() => this.playTone(190, 'square', 0.22, 0.2, 42), 45);
+      }
+
+      playHit() {
+        this.playTone(180, 'sawtooth', 0.22, 0.2, 65);
+      }
+
+      playCrocWarning() {
+        this.playTone(95, 'sawtooth', 0.45, 0.22, 52);
+        setTimeout(() => this.playTone(130, 'sawtooth', 0.35, 0.18, 60), 160);
+      }
+
+      playStart() {
+        this.playTone(523.25, 'sine', 0.1, 0.16);
+        setTimeout(() => this.playTone(659.25, 'sine', 0.14, 0.18), 80);
+      }
+
+      startDanceMusic() {
+        if (this.muted) return;
+        this.stopBgmLoop();
+        const ctx = this.init();
+        if (!ctx) return;
+        const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 659.25, 587.33, 783.99];
+        let step = 0;
+        this.nextNoteTime = ctx.currentTime + 0.02;
+        this.schedulerTimer = setInterval(() => {
+          if (this.muted || !this.ctx) return;
+          while (this.nextNoteTime < this.ctx.currentTime + 0.12) {
+            const freq = notes[step % notes.length];
+            this.playToneAt(freq, 'triangle', 0.14, 0.12, this.nextNoteTime);
+            this.nextNoteTime += 0.18;
+            step++;
+          }
+        }, 45);
+      }
+
+      stopDanceMusic() {
+        this.stopBgmLoop();
+      }
+    }
+
+    /**
+     * Three.js による 3D渓流・3Dメカカワウソ・3Dたい焼き・3D障害物のレンダラー
+     */
+    class Kawauso3DRenderer {
+      constructor(canvas) {
+        this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        this.renderer.toneMappingExposure = 1.15;
+
+        this.scene = new THREE.Scene();
+        this.scene.fog = new THREE.FogExp2(0x0b3954, 0.017);
+
+        // 手前から奥の渓流を見渡す3Dカメラ
+        this.camera = new THREE.PerspectiveCamera(44, 1, 0.1, 160);
+        this.camera.position.set(0, 4.8, 12.5);
+        this.camera.lookAt(0, 0.2, -10);
+
+        this.setupLights();
+        this.createRiverEnvironment();
+        this.createOtterModel();
+
+        // 3D たい焼き & 3D 障害物のメッシュ管理
+        this.taiyakiMeshes = [];
+        this.taiyakiGroup = new THREE.Group();
+        this.scene.add(this.taiyakiGroup);
+
+        this.obstacleMeshes = [];
+        this.obstacleGroup = new THREE.Group();
+        this.scene.add(this.obstacleGroup);
+
+        // 3D 落雷予知リング & 稲妻ボルト管理
+        this.lightningMeshes = [];
+        this.lightningGroup = new THREE.Group();
+        this.scene.add(this.lightningGroup);
+      }
+
+      setupLights() {
+        const hemiLight = new THREE.HemisphereLight(0xdff6ff, 0x0f3d2e, 1.05);
+        this.scene.add(hemiLight);
+
+        const keyLight = new THREE.DirectionalLight(0xfffbeb, 1.5);
+        keyLight.position.set(6, 12, 8);
+        this.scene.add(keyLight);
+
+        const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.2);
+        rimLight.position.set(-7, 5, -10);
+        this.scene.add(rimLight);
+
+        this.cyberLight = new THREE.PointLight(0x00e5ff, 1.6, 8);
+        this.scene.add(this.cyberLight);
+      }
+
+      /**
+       * 奥(-Z)から手前(+Z)へ流れる3D渓流と両岸の自然環境を構築
+       */
+      createRiverEnvironment() {
+        this.riverGroup = new THREE.Group();
+        this.scene.add(this.riverGroup);
+
+        // 1. 川のベース水面（波打つ頂点アニメーション付き）
+        const waterGeo = new THREE.PlaneGeometry(24, 95, 28, 64);
+        waterGeo.rotateX(-Math.PI / 2);
+        this.waterMat = new THREE.MeshStandardMaterial({
+          color: 0x0b6e99,
+          emissive: 0x052c42,
+          emissiveIntensity: 0.45,
+          roughness: 0.16,
+          metalness: 0.38,
+          flatShading: true
+        });
+        this.waterMesh = new THREE.Mesh(waterGeo, this.waterMat);
+        this.waterMesh.position.set(0, -1.35, -34);
+        this.riverGroup.add(this.waterMesh);
+
+        this.waterBasePos = Float32Array.from(waterGeo.attributes.position.array);
+
+        // 2. 奥から手前へ高速に流れる水流の白波・光の筋
+        this.flowStreaks = [];
+        const streakGeo = new THREE.PlaneGeometry(0.14, 3.8);
+        streakGeo.rotateX(-Math.PI / 2);
+        this.streakMat = new THREE.MeshBasicMaterial({
+          color: 0xa5f3fc,
+          transparent: true,
+          opacity: 0.34,
+          side: THREE.DoubleSide
+        });
+
+        for (let i = 0; i < 42; i++) {
+          const streak = new THREE.Mesh(streakGeo, this.streakMat);
+          streak.position.set(
+            (Math.random() - 0.5) * 15,
+            -1.26,
+            -75 + Math.random() * 90
+          );
+          streak.scale.set(0.6 + Math.random() * 1.1, 1, 0.7 + Math.random() * 1.6);
+          this.riverGroup.add(streak);
+          this.flowStreaks.push({
+            mesh: streak,
+            speed: 18 + Math.random() * 10
+          });
+        }
+
+        // 3. 両岸の苔むした岩と木々（奥から手前へスクロール）
+        this.bankObjects = [];
+        this.rockMat = new THREE.MeshStandardMaterial({
+          color: 0x3b4d3b,
+          roughness: 0.88,
+          flatShading: true
+        });
+        this.mossMat = new THREE.MeshStandardMaterial({
+          color: 0x3f7d20,
+          roughness: 0.85,
+          flatShading: true
+        });
+        this.foliageMat = new THREE.MeshStandardMaterial({
+          color: 0x2d6a4f,
+          roughness: 0.78,
+          flatShading: true
+        });
+
+        for (let i = 0; i < 34; i++) {
+          const side = i % 2 === 0 ? -1 : 1;
+          const zPos = -78 + i * 2.8;
+          const xBase = side * (8.6 + Math.random() * 2.6);
+
+          const cluster = new THREE.Group();
+          const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.5 + Math.random() * 1.2, 1), this.rockMat);
+          rock.scale.set(1.2, 0.75 + Math.random() * 0.5, 1.2);
+          rock.position.y = -0.85;
+          cluster.add(rock);
+
+          const moss = new THREE.Mesh(new THREE.DodecahedronGeometry(1.1 + Math.random() * 0.8, 1), this.mossMat);
+          moss.scale.set(1.1, 0.5, 1.1);
+          moss.position.set(0, -0.35, 0);
+          cluster.add(moss);
+
+          if (i % 2 === 0) {
+            const tree = new THREE.Mesh(new THREE.ConeGeometry(1.4 + Math.random() * 0.6, 3.8 + Math.random() * 1.5, 6), this.foliageMat);
+            tree.position.set(side * 1.2, 1.8, 0);
+            cluster.add(tree);
+          }
+
+          // 四季ごとの両岸デコレーション（春:さくら / 夏:ひまわり / 秋:紅葉 / 冬:雪の結晶）
+          const seasonDecorGroup = new THREE.Group();
+          seasonDecorGroup.position.set(-side * 0.45, 0.05, 0);
+          cluster.add(seasonDecorGroup);
+
+          cluster.position.set(xBase, 0, zPos);
+          this.riverGroup.add(cluster);
+          this.bankObjects.push({ cluster, decorGroup: seasonDecorGroup, side, index: i });
+        }
+
+        // 初期状態（春）の両岸デコレーションを構築
+        this.rebuildBankSeasonDecorations('spring');
+      }
+
+      /**
+       * 両岸の季節デコレーション（さくら・ひまわり・紅葉・雪の結晶）を生成して切り替える
+       */
+      rebuildBankSeasonDecorations(seasonKey) {
+        const sakuraMat = new THREE.MeshStandardMaterial({
+          color: 0xffb7d5,
+          emissive: 0xf472b6,
+          emissiveIntensity: 0.25,
+          roughness: 0.45
+        });
+        const sakuraCenterMat = new THREE.MeshBasicMaterial({ color: 0xfbe7f3 });
+
+        const sunflowerPetalMat = new THREE.MeshStandardMaterial({
+          color: 0xfacc15,
+          emissive: 0xeab308,
+          emissiveIntensity: 0.28,
+          roughness: 0.4
+        });
+        const sunflowerSeedMat = new THREE.MeshStandardMaterial({
+          color: 0x451a03,
+          roughness: 0.85
+        });
+        const stemMat = new THREE.MeshStandardMaterial({
+          color: 0x15803d,
+          roughness: 0.7
+        });
+
+        const mapleRedMat = new THREE.MeshStandardMaterial({
+          color: 0xdc2626,
+          emissive: 0x991b1b,
+          emissiveIntensity: 0.22,
+          roughness: 0.55
+        });
+        const mapleOrangeMat = new THREE.MeshStandardMaterial({
+          color: 0xf97316,
+          emissive: 0xc2410c,
+          emissiveIntensity: 0.22,
+          roughness: 0.55
+        });
+
+        const snowCrystalMat = new THREE.MeshStandardMaterial({
+          color: 0xe0f2fe,
+          emissive: 0x7dd3fc,
+          emissiveIntensity: 0.65,
+          roughness: 0.15,
+          metalness: 0.2
+        });
+
+        for (let i = 0; i < this.bankObjects.length; i++) {
+          const { decorGroup, side } = this.bankObjects[i];
+          while (decorGroup.children.length > 0) {
+            decorGroup.remove(decorGroup.children[0]);
+          }
+
+          if (seasonKey === 'spring') {
+            // 🌸 さくらの花クラスター（5枚花びらの桜が複数咲く）
+            for (let f = 0; f < 3; f++) {
+              const flower = new THREE.Group();
+              const fx = (f - 1) * 0.65;
+              const fy = 0.25 + (f % 2) * 0.55;
+              const fz = (f % 2 === 0 ? 0.4 : -0.4);
+              flower.position.set(fx, fy, fz);
+              flower.rotation.y = -side * 0.65;
+              flower.rotation.x = -0.25;
+
+              for (let p = 0; p < 5; p++) {
+                const ang = (p / 5) * Math.PI * 2;
+                const petal = new THREE.Mesh(new THREE.CircleGeometry(0.24, 10), sakuraMat);
+                petal.scale.set(0.85, 1.35, 1);
+                petal.position.set(Math.cos(ang) * 0.22, Math.sin(ang) * 0.22, 0);
+                petal.rotation.z = ang - Math.PI / 2;
+                flower.add(petal);
+              }
+              const center = new THREE.Mesh(new THREE.CircleGeometry(0.1, 10), sakuraCenterMat);
+              center.position.z = 0.01;
+              flower.add(center);
+              decorGroup.add(flower);
+            }
+          } else if (seasonKey === 'summer') {
+            // 🌻 ひまわり（茎＋大輪の黄色い花びら＋茶色の種）
+            for (let s = 0; s < 2; s++) {
+              const sunGroup = new THREE.Group();
+              sunGroup.position.set((s - 0.5) * 0.85, 0, (s === 0 ? 0.35 : -0.35));
+
+              const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.35, 8), stemMat);
+              stem.position.y = 0.65;
+              sunGroup.add(stem);
+
+              const head = new THREE.Group();
+              head.position.set(0, 1.35, 0);
+              head.rotation.y = -side * 0.72;
+              head.rotation.x = -0.15;
+
+              for (let p = 0; p < 12; p++) {
+                const ang = (p / 12) * Math.PI * 2;
+                const petal = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.36, 5), sunflowerPetalMat);
+                petal.position.set(Math.cos(ang) * 0.32, Math.sin(ang) * 0.32, 0);
+                petal.rotation.z = ang - Math.PI / 2;
+                head.add(petal);
+              }
+              const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.08, 14), sunflowerSeedMat);
+              disc.rotation.x = Math.PI / 2;
+              disc.position.z = 0.02;
+              head.add(disc);
+
+              sunGroup.add(head);
+              decorGroup.add(sunGroup);
+            }
+          } else if (seasonKey === 'autumn') {
+            // 🍁 紅葉（赤・オレンジのモミジ葉クラスター）
+            for (let m = 0; m < 4; m++) {
+              const leafGroup = new THREE.Group();
+              leafGroup.position.set(
+                (m - 1.5) * 0.52,
+                0.25 + (m % 2) * 0.65,
+                (m % 2 === 0 ? 0.45 : -0.45)
+              );
+              leafGroup.rotation.set(-0.2, -side * 0.6, (m - 1.5) * 0.3);
+              const mat = m % 2 === 0 ? mapleRedMat : mapleOrangeMat;
+
+              for (let blade = 0; blade < 5; blade++) {
+                const ang = ((blade - 2) * 0.52) + Math.PI / 2;
+                const lobe = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.42, 4), mat);
+                lobe.position.set(Math.cos(ang) * 0.18, Math.sin(ang) * 0.18, 0);
+                lobe.rotation.z = ang - Math.PI / 2;
+                leafGroup.add(lobe);
+              }
+              decorGroup.add(leafGroup);
+            }
+          } else if (seasonKey === 'winter') {
+            // ❄️ 雪の結晶（六角結晶がキラキラ輝く）
+            for (let c = 0; c < 2; c++) {
+              const crystal = new THREE.Group();
+              crystal.position.set((c - 0.5) * 0.85, 0.75 + c * 0.55, (c === 0 ? 0.3 : -0.3));
+              crystal.rotation.y = -side * 0.65;
+
+              for (let arm = 0; arm < 3; arm++) {
+                const bar = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.88, 0.04), snowCrystalMat);
+                bar.rotation.z = (arm * Math.PI) / 3;
+                crystal.add(bar);
+
+                const tip1 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.24, 0.04), snowCrystalMat);
+                tip1.position.set(Math.sin((arm * Math.PI) / 3) * 0.26, Math.cos((arm * Math.PI) / 3) * 0.26, 0);
+                tip1.rotation.z = (arm * Math.PI) / 3 + Math.PI / 4;
+                crystal.add(tip1);
+
+                const tip2 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.24, 0.04), snowCrystalMat);
+                tip2.position.set(-Math.sin((arm * Math.PI) / 3) * 0.26, -Math.cos((arm * Math.PI) / 3) * 0.26, 0);
+                tip2.rotation.z = (arm * Math.PI) / 3 - Math.PI / 4;
+                crystal.add(tip2);
+              }
+              decorGroup.add(crystal);
+            }
+          }
+        }
+      }
+
+      /**
+       * 四季のカラーテーマを3D空間（川・岩・木々・霧・両岸デコレーション）に適用
+       */
+      applySeasonTheme(theme) {
+        this.waterMat.color.setHex(theme.waterColor);
+        this.waterMat.emissive.setHex(theme.waterEmissive);
+        this.streakMat.color.setHex(theme.streakColor);
+        this.rockMat.color.setHex(theme.rockColor);
+        this.mossMat.color.setHex(theme.mossColor);
+        this.foliageMat.color.setHex(theme.foliageColor);
+        this.scene.fog.color.setHex(theme.fogColor);
+        if (theme.key) {
+          this.rebuildBankSeasonDecorations(theme.key);
+        }
+      }
+
+      updateRiverEnvironment(dt, flowSpeedMultiplier, time) {
+        // 水面の波紋
+        const posAttr = this.waterMesh.geometry.attributes.position;
+        const arr = posAttr.array;
+        for (let i = 0; i < arr.length; i += 3) {
+          const x = this.waterBasePos[i];
+          const z = this.waterBasePos[i + 2];
+          arr[i + 1] = Math.sin(z * 0.35 + time * 5.0) * 0.14 + Math.cos(x * 0.6 + time * 3.2) * 0.08;
+        }
+        posAttr.needsUpdate = true;
+
+        // 水流ラインを奥(-75)から手前(+16)へ移動
+        const speedFactor = flowSpeedMultiplier;
+        for (let i = 0; i < this.flowStreaks.length; i++) {
+          const item = this.flowStreaks[i];
+          item.mesh.position.z += item.speed * speedFactor * dt;
+          if (item.mesh.position.z > 16) {
+            item.mesh.position.z = -75;
+            item.mesh.position.x = (Math.random() - 0.5) * 15;
+          }
+        }
+
+        // 両岸の岩・木々・季節デコレーションも奥から手前へスクロール
+        const bankSpeed = 14 * speedFactor;
+        for (let i = 0; i < this.bankObjects.length; i++) {
+          const entry = this.bankObjects[i];
+          entry.cluster.position.z += bankSpeed * dt;
+          if (entry.cluster.position.z > 18) {
+            entry.cluster.position.z -= 34 * 2.8;
+          }
+        }
+      }
+
+      resize(width, height) {
+        this.renderer.setSize(width, height, false);
+        this.camera.aspect = width / Math.max(height, 1);
+        this.camera.updateProjectionMatrix();
+      }
+
+      /**
+       * 画像のようなシャンパンシルバー＆シアンLEDの3Dメカカワウソを構築
+       */
+      createOtterModel() {
+        this.otterRoot = new THREE.Group();
+        this.scene.add(this.otterRoot);
+
+        // メタリック＆LEDマテリアル
+        const silverArmor = new THREE.MeshStandardMaterial({
+          color: 0xd4cfc7,
+          metalness: 0.72,
+          roughness: 0.24
+        });
+        const creamBelly = new THREE.MeshStandardMaterial({
+          color: 0xebe6dc,
+          metalness: 0.35,
+          roughness: 0.38
+        });
+        const bronzeTrim = new THREE.MeshStandardMaterial({
+          color: 0xa67c52,
+          metalness: 0.78,
+          roughness: 0.28
+        });
+        const darkJoint = new THREE.MeshStandardMaterial({
+          color: 0x262b33,
+          metalness: 0.6,
+          roughness: 0.45
+        });
+        const cyanGlow = new THREE.MeshStandardMaterial({
+          color: 0x00e5ff,
+          emissive: 0x00c8ff,
+          emissiveIntensity: 1.8,
+          roughness: 0.15
+        });
+        const irisGlow = new THREE.MeshStandardMaterial({
+          color: 0x00b4d8,
+          emissive: 0x0096c7,
+          emissiveIntensity: 1.6,
+          roughness: 0.1
+        });
+        const glossyBlack = new THREE.MeshStandardMaterial({
+          color: 0x11151c,
+          metalness: 0.25,
+          roughness: 0.12
+        });
+
+        // 胴体グループ
+        this.bodyGroup = new THREE.Group();
+        this.otterRoot.add(this.bodyGroup);
+
+        // カワウソらしいスリムでしなやかな細長い胴体プロポーション
+        const torso = new THREE.Mesh(new THREE.SphereGeometry(0.95, 28, 28), silverArmor);
+        torso.scale.set(0.76, 1.38, 0.72);
+        this.bodyGroup.add(torso);
+
+        const belly = new THREE.Mesh(new THREE.SphereGeometry(0.86, 24, 24), creamBelly);
+        belly.scale.set(0.66, 1.18, 0.46);
+        belly.position.set(0, -0.06, 0.34);
+        this.bodyGroup.add(belly);
+
+        const chestLed = new THREE.Mesh(
+          new THREE.TorusGeometry(0.36, 0.028, 10, 28, Math.PI * 0.72),
+          cyanGlow
+        );
+        chestLed.position.set(0, 0.38, 0.66);
+        chestLed.rotation.z = Math.PI * 1.14;
+        chestLed.rotation.x = -0.25;
+        this.bodyGroup.add(chestLed);
+
+        [-1, 1].forEach(side => {
+          const hipRing = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.025, 10, 24), cyanGlow);
+          hipRing.position.set(side * 0.62, -0.58, 0.24);
+          hipRing.rotation.y = side * 1.1;
+          this.bodyGroup.add(hipRing);
+        });
+
+        // 頭部グループ
+        this.headGroup = new THREE.Group();
+        this.headGroup.position.set(0, 1.46, 0.04);
+        this.bodyGroup.add(this.headGroup);
+
+        const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.88, 28, 28), silverArmor);
+        cranium.scale.set(0.96, 0.88, 0.94);
+        this.headGroup.add(cranium);
+
+        // ぷっくりしたマズル（口元）＆黒ツヤの鼻＆笑顔の口
+        const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.56, 24, 24), creamBelly);
+        muzzle.scale.set(1.06, 0.72, 0.84);
+        muzzle.position.set(0, -0.22, 0.65);
+        this.headGroup.add(muzzle);
+
+        const nose = new THREE.Mesh(new THREE.SphereGeometry(0.18, 18, 18), glossyBlack);
+        nose.scale.set(1.25, 0.82, 0.85);
+        nose.position.set(0, -0.08, 1.12);
+        this.headGroup.add(nose);
+
+        const mouth = new THREE.Mesh(
+          new THREE.TorusGeometry(0.16, 0.028, 10, 20, Math.PI),
+          glossyBlack
+        );
+        mouth.position.set(0, -0.32, 1.06);
+        mouth.rotation.z = Math.PI;
+        this.headGroup.add(mouth);
+
+        // 大きなネオンシアンの瞳（添付画像のような深いブルー〜発光シアンの虹彩＆うるうるハイライトテクスチャ）
+        const eyeCanvas = document.createElement('canvas');
+        eyeCanvas.width = 256;
+        eyeCanvas.height = 256;
+        const eCtx = eyeCanvas.getContext('2d');
+
+        // 1. 外周から中心への深いロイヤルブルー〜発光シアンのグラデーション虹彩
+        const irisGrad = eCtx.createRadialGradient(128, 128, 36, 128, 128, 124);
+        irisGrad.addColorStop(0.0, '#020617');
+        irisGrad.addColorStop(0.45, '#031d44');
+        irisGrad.addColorStop(0.72, '#0284c7');
+        irisGrad.addColorStop(0.88, '#38bdf8');
+        irisGrad.addColorStop(0.96, '#7dd3fc');
+        irisGrad.addColorStop(1.0, '#0284c7');
+        eCtx.fillStyle = irisGrad;
+        eCtx.beginPath();
+        eCtx.arc(128, 128, 124, 0, Math.PI * 2);
+        eCtx.fill();
+
+        // 2. 虹彩の繊細な放射状ライン（ロボットレンズ風の輝き）
+        eCtx.save();
+        eCtx.translate(128, 128);
+        for (let a = 0; a < 36; a++) {
+          eCtx.rotate((Math.PI * 2) / 36);
+          eCtx.strokeStyle = a % 2 === 0 ? 'rgba(125, 211, 252, 0.28)' : 'rgba(14, 165, 233, 0.18)';
+          eCtx.lineWidth = 2.5;
+          eCtx.beginPath();
+          eCtx.moveTo(56, 0);
+          eCtx.lineTo(114, 0);
+          eCtx.stroke();
+        }
+        eCtx.restore();
+
+        // 3. 大きめでつぶらな漆黒の瞳孔
+        const pupilGrad = eCtx.createRadialGradient(128, 128, 10, 128, 128, 66);
+        pupilGrad.addColorStop(0.0, '#010409');
+        pupilGrad.addColorStop(0.82, '#050b18');
+        pupilGrad.addColorStop(1.0, 'rgba(3, 29, 68, 0.85)');
+        eCtx.fillStyle = pupilGrad;
+        eCtx.beginPath();
+        eCtx.arc(128, 128, 66, 0, Math.PI * 2);
+        eCtx.fill();
+
+        // 4. 下半分のシアン三日月反射光（添付画像特有のうるみ感）
+        const lowerGlow = eCtx.createRadialGradient(128, 178, 8, 128, 165, 68);
+        lowerGlow.addColorStop(0.0, 'rgba(186, 230, 253, 0.85)');
+        lowerGlow.addColorStop(0.55, 'rgba(56, 189, 248, 0.45)');
+        lowerGlow.addColorStop(1.0, 'rgba(56, 189, 248, 0)');
+        eCtx.fillStyle = lowerGlow;
+        eCtx.beginPath();
+        eCtx.arc(128, 146, 94, 0.15 * Math.PI, 0.85 * Math.PI);
+        eCtx.fill();
+
+        // 5. 左上の大きな空の映り込みハイライト
+        eCtx.save();
+        eCtx.translate(88, 86);
+        eCtx.rotate(-0.35);
+        const mainSparkle = eCtx.createRadialGradient(0, 0, 2, 0, 0, 32);
+        mainSparkle.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+        mainSparkle.addColorStop(0.65, 'rgba(240, 249, 255, 0.92)');
+        mainSparkle.addColorStop(1.0, 'rgba(186, 230, 253, 0)');
+        eCtx.fillStyle = mainSparkle;
+        eCtx.beginPath();
+        eCtx.ellipse(0, 0, 28, 21, 0, 0, Math.PI * 2);
+        eCtx.fill();
+        eCtx.restore();
+
+        // 6. 右上の小さなサブハイライト＆右下のキラッと光る点
+        eCtx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+        eCtx.beginPath();
+        eCtx.arc(154, 78, 9, 0, Math.PI * 2);
+        eCtx.fill();
+
+        eCtx.fillStyle = 'rgba(224, 242, 254, 0.85)';
+        eCtx.beginPath();
+        eCtx.arc(166, 158, 11, 0, Math.PI * 2);
+        eCtx.fill();
+
+        const cuteEyeTexture = new THREE.CanvasTexture(eyeCanvas);
+        const cuteEyeMat = new THREE.MeshStandardMaterial({
+          map: cuteEyeTexture,
+          emissiveMap: cuteEyeTexture,
+          emissive: 0xffffff,
+          emissiveIntensity: 0.72,
+          roughness: 0.08,
+          metalness: 0.1
+        });
+
+        this.eyeGroups = [];
+        this.happyEyeGroups = [];
+        this.shockedEyeGroups = [];
+        [-1, 1].forEach(side => {
+          const eyeGroup = new THREE.Group();
+          // 頭部の曲面に自然に沿わせて少しだけ大きめに配置
+          eyeGroup.position.set(side * 0.38, 0.13, 0.79);
+          eyeGroup.rotation.y = side * 0.37;
+          eyeGroup.rotation.x = -0.07;
+          eyeGroup.scale.setScalar(1.26);
+
+          // 添付画像のような深いブルー〜発光シアンのつぶらな瞳
+          const eyeDisc = new THREE.Mesh(new THREE.CircleGeometry(0.285, 36), cuteEyeMat);
+          eyeDisc.position.z = 0.012;
+          eyeGroup.add(eyeDisc);
+
+          // 瞳の周りを優しく囲む水色の細いLEDフレーム（画像のようなロボット眼窩の青い光）
+          const socketRim = new THREE.Mesh(
+            new THREE.RingGeometry(0.282, 0.305, 36),
+            cyanGlow
+          );
+          socketRim.position.z = 0.013;
+          eyeGroup.add(socketRim);
+
+          this.headGroup.add(eyeGroup);
+          this.eyeGroups.push(eyeGroup);
+
+          // ニッコリ笑い目ではなく、常に大きく丸いシアンの瞳を使うため非表示のまま保持
+          const happyArc = new THREE.Mesh(
+            new THREE.TorusGeometry(0.22, 0.038, 10, 24, Math.PI * 0.85),
+            cyanGlow
+          );
+          happyArc.position.set(side * 0.38, 0.12, 0.8);
+          happyArc.rotation.y = side * 0.37;
+          happyArc.rotation.z = Math.PI * 0.075;
+          happyArc.visible = false;
+          this.headGroup.add(happyArc);
+          this.happyEyeGroups.push(happyArc);
+
+          // ダメージ時の「赤バッテン（大きく丸いネオンシアンの瞳の上に赤い×印だけを重ねる）」用グループ
+          const shockGroup = new THREE.Group();
+          shockGroup.position.set(side * 0.38, 0.13, 0.808);
+          shockGroup.rotation.y = side * 0.37;
+          shockGroup.rotation.x = -0.07;
+          shockGroup.scale.setScalar(1.26);
+          shockGroup.visible = false;
+
+          const vividRedMat = new THREE.MeshBasicMaterial({ color: 0xff0022 });
+          const whiteOutlineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+          // 目立つ太さの赤いばってん（×印）のみ（丸いネオンシアンの瞳の上に重ねる）
+          const crossBackGeo = new THREE.PlaneGeometry(0.48, 0.12);
+          const crossFrontGeo = new THREE.PlaneGeometry(0.45, 0.082);
+
+          const crossBack1 = new THREE.Mesh(crossBackGeo, whiteOutlineMat);
+          crossBack1.rotation.z = Math.PI / 4;
+          crossBack1.position.z = 0.018;
+          shockGroup.add(crossBack1);
+
+          const crossBack2 = new THREE.Mesh(crossBackGeo, whiteOutlineMat);
+          crossBack2.rotation.z = -Math.PI / 4;
+          crossBack2.position.z = 0.018;
+          shockGroup.add(crossBack2);
+
+          const bar1 = new THREE.Mesh(crossFrontGeo, vividRedMat);
+          bar1.rotation.z = Math.PI / 4;
+          bar1.position.z = 0.024;
+          shockGroup.add(bar1);
+
+          const bar2 = new THREE.Mesh(crossFrontGeo, vividRedMat);
+          bar2.rotation.z = -Math.PI / 4;
+          bar2.position.z = 0.024;
+          shockGroup.add(bar2);
+
+          this.headGroup.add(shockGroup);
+          this.shockedEyeGroups.push(shockGroup);
+        });
+
+        // ダメージ時に開く「あわわ！」なビックリ口
+        this.shockMouth = new THREE.Mesh(
+          new THREE.SphereGeometry(0.24, 16, 16),
+          new THREE.MeshBasicMaterial({ color: 0x3b0a14 })
+        );
+        this.shockMouth.scale.set(0.95, 1.25, 0.65);
+        this.shockMouth.position.set(0, -0.34, 1.06);
+        this.shockMouth.visible = false;
+        this.headGroup.add(this.shockMouth);
+
+        // ほっぺのほんのりピンクチーク
+        const blushMat = new THREE.MeshBasicMaterial({
+          color: 0xff8fab,
+          transparent: true,
+          opacity: 0.45
+        });
+        [-1, 1].forEach(side => {
+          const blush = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 14), blushMat);
+          blush.scale.set(1.2, 0.65, 0.4);
+          blush.position.set(side * 0.55, -0.14, 0.78);
+          blush.rotation.y = side * 0.45;
+          this.headGroup.add(blush);
+        });
+
+        // 小さな丸いメカ耳
+        [-1, 1].forEach(side => {
+          const earGroup = new THREE.Group();
+          earGroup.position.set(side * 0.88, 0.44, -0.05);
+          earGroup.rotation.z = -side * 0.35;
+
+          const earOuter = new THREE.Mesh(new THREE.SphereGeometry(0.21, 18, 18), silverArmor);
+          earOuter.scale.set(0.85, 1.0, 0.55);
+          earGroup.add(earOuter);
+
+          const earCore = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 14), cyanGlow);
+          earCore.position.z = 0.07;
+          earGroup.add(earCore);
+
+          this.headGroup.add(earGroup);
+        });
+
+        // 先端が青く光る銀色のヒゲ
+        const whiskerMat = new THREE.MeshStandardMaterial({
+          color: 0xe2e8f0,
+          metalness: 0.8,
+          roughness: 0.2
+        });
+        [-1, 1].forEach(side => {
+          for (let i = 0; i < 3; i++) {
+            const wGroup = new THREE.Group();
+            wGroup.position.set(side * 0.52, -0.22 - i * 0.07, 0.86);
+            wGroup.rotation.z = -side * (0.12 + i * 0.16);
+            wGroup.rotation.y = side * 0.25;
+
+            const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.006, 0.62, 8), whiskerMat);
+            stem.rotation.z = side * Math.PI / 2;
+            stem.position.x = side * 0.31;
+            wGroup.add(stem);
+
+            const tip = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), cyanGlow);
+            tip.position.x = side * 0.62;
+            wGroup.add(tip);
+
+            this.headGroup.add(wGroup);
+          }
+        });
+
+        // ロボットアーム（左右：スリムな胴体に合わせて配置）
+        this.leftArm = this.createArm(-1, silverArmor, bronzeTrim, darkJoint, cyanGlow);
+        this.leftArm.position.set(-0.7, 0.66, 0.16);
+        this.bodyGroup.add(this.leftArm);
+
+        this.rightArm = this.createArm(1, silverArmor, bronzeTrim, darkJoint, cyanGlow);
+        this.rightArm.position.set(0.7, 0.66, 0.16);
+        this.bodyGroup.add(this.rightArm);
+
+        // ロボット脚＆爪のある足先（左右）
+        this.leftLeg = this.createLeg(-1, silverArmor, darkJoint);
+        this.leftLeg.position.set(-0.44, -1.14, 0.16);
+        this.bodyGroup.add(this.leftLeg);
+
+        this.rightLeg = this.createLeg(1, silverArmor, darkJoint);
+        this.rightLeg.position.set(0.44, -1.14, 0.16);
+        this.bodyGroup.add(this.rightLeg);
+
+        // サイバー無敵時にカワウソ本体を輝かせるためマテリアル参照を保持
+        this.silverArmorMat = silverArmor;
+        this.creamBellyMat = creamBelly;
+
+        // 節のあるメカ尻尾（5セグメント：カワウソらしい長くてしなやかな尻尾）
+        this.tailRoot = new THREE.Group();
+        this.tailRoot.position.set(0, -0.88, -0.6);
+        this.bodyGroup.add(this.tailRoot);
+
+        this.tailSegments = [];
+        let parentTail = this.tailRoot;
+        for (let i = 0; i < 5; i++) {
+          const segGroup = new THREE.Group();
+          const radius = 0.36 * Math.pow(0.8, i);
+          const length = 0.54 * Math.pow(0.93, i);
+
+          const segMesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 18, 18), silverArmor);
+          segMesh.scale.set(0.95, 0.85, length / radius);
+          segMesh.position.z = -length * 0.5;
+          segGroup.add(segMesh);
+
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.95, 0.024, 8, 20), bronzeTrim);
+          ring.position.z = -length * 0.1;
+          segGroup.add(ring);
+
+          const led = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), cyanGlow);
+          led.position.set(0, radius * 0.88, -length * 0.5);
+          segGroup.add(led);
+
+          if (i > 0) {
+            segGroup.position.z = -0.42 * Math.pow(0.92, i - 1);
+          }
+          parentTail.add(segGroup);
+          this.tailSegments.push(segGroup);
+          parentTail = segGroup;
+        }
+
+        // ダンス時に抱える「光る青いサイバーたい焼き」
+        this.cyberFish = this.create3DTaiyakiByVariant('cyber');
+        this.cyberFish.scale.setScalar(0.85);
+        this.cyberFish.rotation.y = Math.PI / 2;
+        this.cyberFish.position.set(0, 0.12, 1.32);
+        this.bodyGroup.add(this.cyberFish);
+      }
+
+      /**
+       * 3D たい焼きメッシュを生成（手前へ泳いでくる向き）
+       */
+      create3DTaiyakiByVariant(variant) {
+        const group = new THREE.Group();
+        let bodyMat;
+        if (variant === 'cyber') {
+          bodyMat = new THREE.MeshPhysicalMaterial({
+            color: 0x00b8ff,
+            emissive: 0x0088ee,
+            emissiveIntensity: 1.4,
+            roughness: 0.15,
+            metalness: 0.1,
+            transparent: true,
+            opacity: 0.9
+          });
+        } else if (variant === 'golden') {
+          bodyMat = new THREE.MeshStandardMaterial({
+            color: 0xffd700,
+            emissive: 0xffa000,
+            emissiveIntensity: 0.65,
+            metalness: 0.78,
+            roughness: 0.22
+          });
+        } else if (variant === 'custard') {
+          bodyMat = new THREE.MeshStandardMaterial({
+            color: 0xf5b041,
+            emissive: 0xd97706,
+            emissiveIntensity: 0.18,
+            metalness: 0.15,
+            roughness: 0.45
+          });
+        } else {
+          bodyMat = new THREE.MeshStandardMaterial({
+            color: 0xd9822b,
+            emissive: 0x8c4a12,
+            emissiveIntensity: 0.14,
+            metalness: 0.12,
+            roughness: 0.5
+          });
+        }
+
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.68, 20, 20), bodyMat);
+        body.scale.set(0.62, 0.78, 1.35);
+        group.add(body);
+
+        // 尾びれ
+        const tailShape = new THREE.Shape();
+        tailShape.moveTo(0, 0);
+        tailShape.lineTo(0.45, 0.36);
+        tailShape.lineTo(0.32, 0);
+        tailShape.lineTo(0.45, -0.36);
+        tailShape.closePath();
+        const tailGeo = new THREE.ExtrudeGeometry(tailShape, {
+          depth: 0.08,
+          bevelEnabled: true,
+          bevelSize: 0.02,
+          bevelThickness: 0.02
+        });
+        const tail = new THREE.Mesh(tailGeo, bodyMat);
+        tail.rotation.y = Math.PI / 2;
+        tail.position.set(0.04, 0, -0.82);
+        group.add(tail);
+
+        // たい焼きの目
+        const eyeMat = new THREE.MeshBasicMaterial({
+          color: variant === 'cyber' ? 0xe0f7fa : 0x3e2723
+        });
+        [-1, 1].forEach(side => {
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), eyeMat);
+          eye.position.set(side * 0.28, 0.14, 0.58);
+          group.add(eye);
+        });
+
+        return group;
+      }
+
+      /**
+       * 3D 障害物メッシュを生成（流木・空き缶・トゲウニ・巨大ワニ）
+       */
+      create3DObstacleByType(type) {
+        const group = new THREE.Group();
+        if (type === 'crocodile') {
+          // === 5000点ごとに出現する鋭い歯を強調した巨大ワニ ===
+          const crocSkin = new THREE.MeshStandardMaterial({
+            color: 0x1b5e20,
+            roughness: 0.65,
+            flatShading: true
+          });
+          const crocBelly = new THREE.MeshStandardMaterial({
+            color: 0x9ccc65,
+            roughness: 0.6
+          });
+          const ridgeMat = new THREE.MeshStandardMaterial({
+            color: 0x0d3b12,
+            roughness: 0.7,
+            flatShading: true
+          });
+          const innerMouthMat = new THREE.MeshStandardMaterial({
+            color: 0x880e4f,
+            roughness: 0.4
+          });
+          const sharpToothMat = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            emissive: 0xfffde7,
+            emissiveIntensity: 0.35,
+            roughness: 0.15
+          });
+          const eyeGlowMat = new THREE.MeshBasicMaterial({ color: 0xffea00 });
+          const pupilMat = new THREE.MeshBasicMaterial({ color: 0x111111 });
+
+          // 胴体（手前 +Z に向かって泳ぐ）
+          const body = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.78, 2.5), crocSkin);
+          body.position.set(0, 0.05, -0.5);
+          group.add(body);
+
+          const belly = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.25, 2.4), crocBelly);
+          belly.position.set(0, -0.35, -0.5);
+          group.add(belly);
+
+          // 背中のゴツゴツした鱗の突起
+          for (let r = 0; r < 4; r++) {
+            [-0.42, 0, 0.42].forEach(rx => {
+              const ridge = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.32, 5), ridgeMat);
+              ridge.position.set(rx, 0.54, -1.4 + r * 0.62);
+              group.add(ridge);
+            });
+          }
+
+          // 大きくうねる尻尾（奥側 -Z）
+          const tailPivot = new THREE.Group();
+          tailPivot.position.set(0, 0, -1.7);
+          const tail1 = new THREE.Mesh(new THREE.ConeGeometry(0.62, 2.1, 6), crocSkin);
+          tail1.rotation.x = -Math.PI / 2;
+          tail1.position.z = -1.0;
+          tailPivot.add(tail1);
+          group.add(tailPivot);
+
+          // 4本の足
+          [[-0.85, 0.3], [0.85, 0.3], [-0.85, -1.2], [0.85, -1.2]].forEach(([lx, lz]) => {
+            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.3, 0.55), crocSkin);
+            leg.position.set(lx, -0.25, lz);
+            group.add(leg);
+          });
+
+          // 頭＆上顎グループ（ぱくぱく開閉するピボット）
+          const upperJawPivot = new THREE.Group();
+          upperJawPivot.position.set(0, 0.14, 0.65);
+
+          const skull = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.52, 0.85), crocSkin);
+          skull.position.set(0, 0.12, 0.35);
+          upperJawPivot.add(skull);
+
+          const upperSnout = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.36, 1.55), crocSkin);
+          upperSnout.position.set(0, 0.04, 1.45);
+          upperJawPivot.add(upperSnout);
+
+          const upperPalate = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.06, 1.45), innerMouthMat);
+          upperPalate.position.set(0, -0.14, 1.45);
+          upperJawPivot.add(upperPalate);
+
+          // ギラリと光る黄色いワニの目
+          [-0.48, 0.48].forEach(ex => {
+            const eyeBump = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 12), crocSkin);
+            eyeBump.position.set(ex, 0.42, 0.45);
+            upperJawPivot.add(eyeBump);
+
+            const eyeBall = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 12), eyeGlowMat);
+            eyeBall.position.set(ex, 0.46, 0.58);
+            upperJawPivot.add(eyeBall);
+
+            const slit = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.22, 0.06), pupilMat);
+            slit.position.set(ex, 0.46, 0.71);
+            upperJawPivot.add(slit);
+          });
+
+          // 上顎の鋭い歯（左右＋先端にズラリと並ぶ大きな白い牙）
+          const upperToothGeo = new THREE.ConeGeometry(0.085, 0.34, 6);
+          for (let t = 0; t < 6; t++) {
+            const tz = 0.82 + t * 0.24;
+            [-0.5, 0.5].forEach(tx => {
+              const tooth = new THREE.Mesh(upperToothGeo, sharpToothMat);
+              tooth.rotation.x = Math.PI; // 下向きに突き出す
+              tooth.position.set(tx, -0.26, tz);
+              upperJawPivot.add(tooth);
+            });
+          }
+          // 先端の大きな牙2本
+          [-0.26, 0.26].forEach(tx => {
+            const frontFang = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.4, 6), sharpToothMat);
+            frontFang.rotation.x = Math.PI;
+            frontFang.position.set(tx, -0.28, 2.16);
+            upperJawPivot.add(frontFang);
+          });
+
+          group.add(upperJawPivot);
+
+          // 下顎グループ（ぱくぱく開閉するピボット）
+          const lowerJawPivot = new THREE.Group();
+          lowerJawPivot.position.set(0, -0.14, 0.65);
+
+          const lowerSnout = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.26, 1.95), crocBelly);
+          lowerSnout.position.set(0, -0.05, 1.15);
+          lowerJawPivot.add(lowerSnout);
+
+          const tongue = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.08, 1.75), innerMouthMat);
+          tongue.position.set(0, 0.09, 1.15);
+          lowerJawPivot.add(tongue);
+
+          // 下顎の鋭い歯（上顎の歯と噛み合うように上向きにズラリと配置）
+          const lowerToothGeo = new THREE.ConeGeometry(0.08, 0.32, 6);
+          for (let t = 0; t < 6; t++) {
+            const tz = 0.78 + t * 0.24;
+            [-0.46, 0.46].forEach(tx => {
+              const tooth = new THREE.Mesh(lowerToothGeo, sharpToothMat);
+              tooth.position.set(tx, 0.22, tz);
+              lowerJawPivot.add(tooth);
+            });
+          }
+          [-0.24, 0.24].forEach(tx => {
+            const frontFang = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.38, 6), sharpToothMat);
+            frontFang.position.set(tx, 0.24, 2.08);
+            lowerJawPivot.add(frontFang);
+          });
+
+          group.add(lowerJawPivot);
+
+          // アニメーション用参照を保存
+          group.userData = { upperJawPivot, lowerJawPivot, tailPivot };
+        } else if (type === 'log') {
+          const woodMat = new THREE.MeshStandardMaterial({
+            color: 0x6d4c41,
+            roughness: 0.85,
+            flatShading: true
+          });
+          const ringMat = new THREE.MeshStandardMaterial({
+            color: 0xd7ccc8,
+            roughness: 0.7
+          });
+          const log = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.36, 1.8, 12), woodMat);
+          log.rotation.z = Math.PI / 2;
+          group.add(log);
+
+          [-0.9, 0.9].forEach(xPos => {
+            const cap = new THREE.Mesh(new THREE.CircleGeometry(0.33, 12), ringMat);
+            cap.rotation.y = xPos > 0 ? Math.PI / 2 : -Math.PI / 2;
+            cap.position.x = xPos;
+            group.add(cap);
+          });
+        } else if (type === 'can') {
+          const canMat = new THREE.MeshStandardMaterial({
+            color: 0xe53935,
+            metalness: 0.65,
+            roughness: 0.28
+          });
+          const lidMat = new THREE.MeshStandardMaterial({
+            color: 0xcfd8dc,
+            metalness: 0.85,
+            roughness: 0.2
+          });
+          const can = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.85, 16), canMat);
+          group.add(can);
+          const topLid = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.08, 16), lidMat);
+          topLid.position.y = 0.43;
+          group.add(topLid);
+        } else {
+          // トゲウニ
+          const urchinMat = new THREE.MeshStandardMaterial({
+            color: 0x311b92,
+            emissive: 0x4a148c,
+            emissiveIntensity: 0.35,
+            roughness: 0.4
+          });
+          const core = new THREE.Mesh(new THREE.SphereGeometry(0.45, 14, 14), urchinMat);
+          group.add(core);
+          const spikeGeo = new THREE.ConeGeometry(0.07, 0.55, 6);
+          const dirs = [
+            [0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1],
+            [0.7, 0.7, 0], [-0.7, 0.7, 0], [0.7, -0.7, 0], [-0.7, -0.7, 0],
+            [0, 0.7, 0.7], [0, 0.7, -0.7], [0, -0.7, 0.7], [0, -0.7, -0.7]
+          ];
+          dirs.forEach(([dx, dy, dz]) => {
+            const spike = new THREE.Mesh(spikeGeo, urchinMat);
+            spike.position.set(dx * 0.45, dy * 0.45, dz * 0.45);
+            spike.lookAt(dx * 2, dy * 2, dz * 2);
+            spike.rotateX(Math.PI / 2);
+            group.add(spike);
+          });
+        }
+        return group;
+      }
+
+      /**
+       * 奥(-Z)から手前(+Z)へ流れてくる3Dたい焼きを同期
+       */
+      syncTaiyakiMeshes(items) {
+        while (this.taiyakiMeshes.length > items.length) {
+          const entry = this.taiyakiMeshes.pop();
+          this.taiyakiGroup.remove(entry.mesh);
+        }
+        while (this.taiyakiMeshes.length < items.length) {
+          const idx = this.taiyakiMeshes.length;
+          const variant = items[idx].variant;
+          const mesh = this.create3DTaiyakiByVariant(variant);
+          this.taiyakiGroup.add(mesh);
+          this.taiyakiMeshes.push({ mesh, variant });
+        }
+
+        for (let i = 0; i < items.length; i++) {
+          const item = items[i];
+          let entry = this.taiyakiMeshes[i];
+          if (entry.variant !== item.variant) {
+            this.taiyakiGroup.remove(entry.mesh);
+            const newMesh = this.create3DTaiyakiByVariant(item.variant);
+            this.taiyakiGroup.add(newMesh);
+            entry = { mesh: newMesh, variant: item.variant };
+            this.taiyakiMeshes[i] = entry;
+          }
+          const p = item.depthProgress;
+          const zPos = -48 + p * 51;
+          const xPos = item.laneX * 6.2;
+          const yPos = -0.35 + item.laneY * 2.1 + Math.sin(item.phase) * 0.25;
+          const scale = 0.55 + p * 0.65;
+
+          entry.mesh.position.set(xPos, yPos, zPos);
+          entry.mesh.scale.setScalar(scale);
+          entry.mesh.rotation.set(
+            Math.sin(item.phase * 1.2) * 0.12,
+            Math.sin(item.phase) * 0.22,
+            Math.sin(item.phase * 0.8) * 0.1
+          );
+        }
+      }
+
+      /**
+       * 奥(-Z)から手前(+Z)へ流れてくる3D障害物を同期
+       */
+      syncObstacleMeshes(obstacles) {
+        while (this.obstacleMeshes.length > obstacles.length) {
+          const entry = this.obstacleMeshes.pop();
+          this.obstacleGroup.remove(entry.mesh);
+        }
+        while (this.obstacleMeshes.length < obstacles.length) {
+          const idx = this.obstacleMeshes.length;
+          const type = obstacles[idx].type;
+          const mesh = this.create3DObstacleByType(type);
+          this.obstacleGroup.add(mesh);
+          this.obstacleMeshes.push({ mesh, type });
+        }
+
+        for (let i = 0; i < obstacles.length; i++) {
+          const obs = obstacles[i];
+          let entry = this.obstacleMeshes[i];
+          if (entry.type !== obs.type) {
+            this.obstacleGroup.remove(entry.mesh);
+            const newMesh = this.create3DObstacleByType(obs.type);
+            this.obstacleGroup.add(newMesh);
+            entry = { mesh: newMesh, type: obs.type };
+            this.obstacleMeshes[i] = entry;
+          }
+          const p = obs.depthProgress;
+          const zPos = -48 + p * 51;
+          const xPos = obs.laneX * 6.2;
+          const yPos = -0.45 + obs.laneY * 2.1;
+          const scale = obs.type === 'crocodile'
+            ? (0.95 + p * 0.95)
+            : (0.6 + p * 0.65);
+
+          entry.mesh.position.set(xPos, yPos, zPos);
+          entry.mesh.scale.setScalar(scale);
+          if (obs.type === 'crocodile') {
+            // 口を大きく「ぱくぱく」開閉させながら体をくねらせて迫ってくる
+            const chomp = Math.abs(Math.sin(obs.rot * 2.6));
+            const { upperJawPivot, lowerJawPivot, tailPivot } = entry.mesh.userData;
+            if (upperJawPivot && lowerJawPivot) {
+              upperJawPivot.rotation.x = -0.06 - chomp * 0.46;
+              lowerJawPivot.rotation.x = 0.06 + chomp * 0.42;
+            }
+            if (tailPivot) {
+              tailPivot.rotation.y = Math.sin(obs.rot * 2.2) * 0.35;
+            }
+            entry.mesh.rotation.set(0, Math.sin(obs.rot * 1.4) * 0.14, Math.sin(obs.rot * 1.8) * 0.06);
+          } else if (obs.type === 'log') {
+            entry.mesh.rotation.set(obs.rot * 0.5, 0, Math.sin(obs.rot) * 0.12);
+          } else {
+            entry.mesh.rotation.set(obs.rot * 0.4, obs.rot, obs.rot * 0.3);
+          }
+        }
+      }
+
+      createArm(side, silver, bronze, joint, cyan) {
+        const armGroup = new THREE.Group();
+        const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 16), bronze);
+        armGroup.add(shoulder);
+
+        const shoulderLed = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.02, 8, 18), cyan);
+        shoulderLed.rotation.y = Math.PI / 2;
+        shoulderLed.position.x = side * 0.16;
+        armGroup.add(shoulderLed);
+
+        const forearm = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 16), silver);
+        forearm.scale.set(0.95, 1.75, 0.95);
+        forearm.position.set(0, -0.38, 0.16);
+        forearm.rotation.x = -0.45;
+        armGroup.add(forearm);
+
+        const hand = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 14), silver);
+        hand.position.set(0, -0.68, 0.38);
+        armGroup.add(hand);
+
+        for (let f = -1; f <= 1; f++) {
+          const finger = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), joint);
+          finger.scale.set(0.8, 0.8, 1.4);
+          finger.position.set(f * 0.07, -0.7, 0.56);
+          armGroup.add(finger);
+        }
+
+        return armGroup;
+      }
+
+      createLeg(side, silver, joint) {
+        const legGroup = new THREE.Group();
+        const foot = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 16), silver);
+        foot.scale.set(1.05, 0.55, 1.45);
+        foot.position.set(0, -0.1, 0.18);
+        legGroup.add(foot);
+
+        for (let t = -1.5; t <= 1.5; t += 1) {
+          const toe = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), joint);
+          toe.position.set(t * 0.08, -0.14, 0.54);
+          legGroup.add(toe);
+        }
+
+        return legGroup;
+      }
+
+      render(game) {
+        const p = game.player;
+        const dt = game.lastDt || 0.016;
+        const nowSec = performance.now() * 0.001;
+        this.updateRiverEnvironment(dt, game.gameSpeed / 240, nowSec);
+
+        const hasCyberShield = p.cyberShieldTimer > 0;
+
+        // 無敵点滅処理（サイバー無敵中は点滅させずキラキラ輝かせる）
+        if (!hasCyberShield && p.invincibleTimer > 0 && p.shockTimer <= 0 && Math.floor(p.invincibleTimer * 18) % 2 === 0) {
+          this.otterRoot.visible = false;
+        } else {
+          this.otterRoot.visible = true;
+        }
+
+        if (game.isDancing) {
+          // === ハイスコア達成時の 3D ロボットダンスモード（左右に大きく動き回る） ===
+          this.silverArmorMat.emissive.setHex(0x000000);
+          this.silverArmorMat.emissiveIntensity = 0;
+          this.creamBellyMat.emissive.setHex(0x000000);
+          this.creamBellyMat.emissiveIntensity = 0;
+
+          const t = game.danceTime;
+          const beat = t * 5.2;
+          // カクカクとしたロボット的なステップ関数（各拍でピタッと止まるイージング）
+          const stepIdx = Math.floor(beat);
+          const frac = beat - stepIdx;
+          const snap = Math.min(1, frac * 3.5);
+          const robotBeat = stepIdx + snap;
+
+          // ダンス中も大きく丸いネオンシアンの瞳を表示
+          this.eyeGroups.forEach(eg => {
+            eg.visible = true;
+            eg.scale.setScalar(1.28);
+          });
+          this.happyEyeGroups.forEach(hg => hg.visible = false);
+          this.shockedEyeGroups.forEach(sg => sg.visible = false);
+          this.shockMouth.visible = false;
+
+          // 左右に大きく移動しながらステップ（ロボットらしいキレのある横移動）
+          const stridePattern = [0, 1.35, 2.5, 1.35, 0, -1.35, -2.5, -1.35];
+          const currX = stridePattern[stepIdx % stridePattern.length];
+          const nextX = stridePattern[(stepIdx + 1) % stridePattern.length];
+          const danceX = currX + (nextX - currX) * snap;
+
+          const bounce = (stepIdx % 2 === 0 ? snap : 1 - snap) * 0.25;
+          this.otterRoot.position.set(danceX, -0.55 + bounce, -1.5);
+          this.otterRoot.scale.setScalar(0.92);
+
+          // ロボットらしい直角・カクカクな首と体の角度切り替え
+          const posePhase = stepIdx % 4;
+          const targetBodyY = posePhase === 1 ? 0.42 : (posePhase === 3 ? -0.42 : 0);
+          const targetBodyZ = posePhase === 1 ? -0.16 : (posePhase === 3 ? 0.16 : 0);
+          const targetHeadY = posePhase === 0 ? 0.48 : (posePhase === 2 ? -0.48 : 0);
+          const targetHeadZ = posePhase === 1 ? 0.26 : (posePhase === 3 ? -0.26 : 0);
+
+          this.bodyGroup.rotation.set(
+            0,
+            Math.sin(robotBeat * Math.PI * 0.5) * 0.35 + targetBodyY * 0.35,
+            targetBodyZ
+          );
+          this.headGroup.rotation.set(
+            (stepIdx % 2 === 0 ? 0.12 : -0.06),
+            targetHeadY,
+            targetHeadZ
+          );
+
+          // サイバーたい焼きを両手で抱えてロボット風に上下・前後へカクッと動かす
+          this.cyberFish.visible = true;
+          const fishLift = (stepIdx % 2 === 0) ? 0.26 : 0.08;
+          this.cyberFish.position.set(0, fishLift, 1.32);
+          this.cyberFish.rotation.y = Math.PI / 2 + (posePhase === 1 ? 0.25 : (posePhase === 3 ? -0.25 : 0));
+          this.cyberFish.rotation.z = targetHeadZ * 0.5;
+
+          // 腕もロボット関節らしく交互にカクッと上下
+          const leftArmLift = (stepIdx % 2 === 0) ? -1.35 : -0.95;
+          const rightArmLift = (stepIdx % 2 === 0) ? -0.95 : -1.35;
+          this.leftArm.rotation.set(leftArmLift, 0.35, -0.35);
+          this.rightArm.rotation.set(rightArmLift, -0.35, 0.35);
+
+          // 足踏みもロボット風にカクカク交互
+          this.leftLeg.position.y = -1.05 + (stepIdx % 2 === 0 ? 0.24 * snap : 0);
+          this.rightLeg.position.y = -1.05 + (stepIdx % 2 === 1 ? 0.24 * snap : 0);
+
+          // 尻尾もカクッと角度が変わるロボット動作
+          this.tailSegments.forEach((seg, idx) => {
+            seg.rotation.y = Math.sin(robotBeat * 1.5 - idx * 0.4) * 0.34;
+            seg.rotation.x = 0.22;
+          });
+
+          this.cyberLight.position.set(
+            this.otterRoot.position.x,
+            this.otterRoot.position.y + 0.3,
+            this.otterRoot.position.z + 2.0
+          );
+          this.cyberLight.intensity = 2.4;
+        } else {
+          // === 通常スイムモード（奥から流れてくるたい焼きをキャッチ） ===
+          this.cyberFish.visible = false;
+          this.cyberLight.intensity = 0;
+
+          const isHappy = p.happyTimer > 0;
+          const isShocked = p.shockTimer > 0;
+
+          // 大きく丸いネオンシアンの瞳は常に表示し、ダメージ時はその上に赤いバッテンを重ねる
+          this.eyeGroups.forEach(eg => {
+            eg.visible = true;
+            eg.scale.setScalar(isHappy ? 1.32 : 1.24);
+          });
+          this.happyEyeGroups.forEach(hg => hg.visible = false);
+          this.shockedEyeGroups.forEach(sg => sg.visible = isShocked);
+          this.shockMouth.visible = isShocked;
+
+          // プレイヤーの正規化座標 (-1..1) を3D川のZ=+2.5位置にマッピング
+          const otterX = p.normX * 6.0;
+          const happyHop = isHappy ? Math.abs(Math.sin((0.75 - p.happyTimer) * 16)) * 0.22 : 0;
+          const shockHop = isShocked ? Math.abs(Math.sin((0.85 - p.shockTimer) * 18)) * 0.28 : 0;
+          const otterY = -0.25 + p.normY * 1.85 + Math.sin(p.swimPhase * 2) * 0.1 + happyHop + shockHop;
+          this.otterRoot.position.set(otterX, otterY, 2.5);
+          this.otterRoot.scale.setScalar(0.62);
+
+          if (hasCyberShield) {
+            const pulse = 0.5 + 0.5 * Math.sin(nowSec * 22);
+            const blinkWarn = p.cyberShieldTimer < 1.2 ? (Math.floor(p.cyberShieldTimer * 12) % 2 === 0 ? 0.35 : 1.0) : 1.0;
+
+            this.silverArmorMat.emissive.setHex(0x00e5ff);
+            this.silverArmorMat.emissiveIntensity = (0.75 + pulse * 0.65) * blinkWarn;
+            this.creamBellyMat.emissive.setHex(0x7dd3fc);
+            this.creamBellyMat.emissiveIntensity = (0.65 + pulse * 0.55) * blinkWarn;
+
+            this.cyberLight.position.set(otterX, otterY + 0.3, 3.3);
+            this.cyberLight.intensity = (4.2 + pulse * 1.5) * blinkWarn;
+          } else {
+            this.silverArmorMat.emissive.setHex(0x000000);
+            this.silverArmorMat.emissiveIntensity = 0;
+            this.creamBellyMat.emissive.setHex(0x000000);
+            this.creamBellyMat.emissiveIntensity = 0;
+          }
+
+          if (isShocked) {
+            // ダメージを受けたときは後ろ（カメラ側）を向いてビックリ！
+            const shake = Math.sin(p.shockTimer * 48) * 0.14;
+            this.bodyGroup.rotation.set(
+              -0.18,
+              shake,
+              shake * 0.6
+            );
+            this.headGroup.rotation.set(
+              -0.15,
+              shake * 1.2,
+              shake
+            );
+            // 両手を上げてビックリポーズ
+            this.leftArm.rotation.set(-2.2, 0.3, -0.55);
+            this.rightArm.rotation.set(-2.2, -0.3, 0.55);
+            this.leftLeg.rotation.x = 0.25;
+            this.rightLeg.rotation.x = -0.25;
+          } else {
+            // 通常時は画面奥の方（尻尾とは反対の進行方向）を向き、左右移動時は約120度まで横を見る
+            const maxYaw = (120 * Math.PI) / 180;
+            const headTurnYaw = Math.max(-maxYaw, Math.min(maxYaw, -p.vxNorm * 3.0));
+            const headTiltRoll = Math.max(-0.28, Math.min(0.28, -p.vxNorm * 0.25));
+
+            this.bodyGroup.rotation.set(
+              -0.38 + p.normY * 0.15,
+              Math.PI - p.vxNorm * 0.42,
+              -p.vxNorm * 0.28
+            );
+            // bodyGroup.rotation.y が Math.PI（奥向き）なので、headGroup.rotation.y = 0 で顔も奥（尻尾と反対側）を向く
+            this.headGroup.rotation.set(
+              -0.12,
+              headTurnYaw,
+              headTiltRoll + Math.sin(p.swimPhase) * 0.05
+            );
+
+            // クロールするように手足を動かす
+            this.leftArm.rotation.set(Math.sin(p.swimPhase) * 0.65 - 0.3, 0, -0.3);
+            this.rightArm.rotation.set(-Math.sin(p.swimPhase) * 0.65 - 0.3, 0, 0.3);
+            this.leftLeg.rotation.x = -Math.sin(p.swimPhase) * 0.45;
+            this.rightLeg.rotation.x = Math.sin(p.swimPhase) * 0.45;
+          }
+
+          // しっぽをくねらせて推進
+          this.tailSegments.forEach((seg, idx) => {
+            seg.rotation.x = Math.sin(p.swimPhase * 1.6 - idx * 0.55) * 0.26;
+            seg.rotation.y = 0;
+          });
+        }
+
+        // 奥から手前へ流れてくる3Dたい焼き＆3D障害物を同期
+        this.syncTaiyakiMeshes(game.items || []);
+        this.syncObstacleMeshes(game.obstacles || []);
+        this.syncLightningMeshes(game.lightnings || []);
+
+        this.renderer.render(this.scene, this.camera);
+      }
+
+      /**
+       * 3D空間上の落雷予知リングと稲妻ボルトを同期描画
+       */
+      syncLightningMeshes(lightnings) {
+        while (this.lightningMeshes.length > lightnings.length) {
+          const entry = this.lightningMeshes.pop();
+          this.lightningGroup.remove(entry.group);
+        }
+        while (this.lightningMeshes.length < lightnings.length) {
+          const group = new THREE.Group();
+
+          // 水面の危険予知リング
+          const ringGeo = new THREE.RingGeometry(1.15, 1.55, 32);
+          ringGeo.rotateX(-Math.PI / 2);
+          const ringMat = new THREE.MeshBasicMaterial({
+            color: 0xfacc15,
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.85
+          });
+          const ring = new THREE.Mesh(ringGeo, ringMat);
+          group.add(ring);
+
+          // 中心の警告ディスク
+          const innerGeo = new THREE.CircleGeometry(1.15, 24);
+          innerGeo.rotateX(-Math.PI / 2);
+          const innerMat = new THREE.MeshBasicMaterial({
+            color: 0xfef08a,
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.25
+          });
+          const inner = new THREE.Mesh(innerGeo, innerMat);
+          group.add(inner);
+
+          // 空から落ちるジグザグ稲妻ボルト
+          const boltGroup = new THREE.Group();
+          const boltMat = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
+          const segHeights = [2.6, 2.6, 2.6, 2.6];
+          let curY = 9.5;
+          let curX = 0;
+          segHeights.forEach((h, idx) => {
+            const nextX = idx === segHeights.length - 1 ? 0 : (idx % 2 === 0 ? 0.45 : -0.45);
+            const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, h, 8), boltMat);
+            seg.position.set((curX + nextX) * 0.5, curY - h * 0.5, 0);
+            seg.rotation.z = Math.atan2(nextX - curX, h);
+            boltGroup.add(seg);
+            curY -= h * 0.92;
+            curX = nextX;
+          });
+          boltGroup.visible = false;
+          group.add(boltGroup);
+
+          this.lightningGroup.add(group);
+          this.lightningMeshes.push({ group, ring, ringMat, inner, innerMat, boltGroup });
+        }
+
+        for (let i = 0; i < lightnings.length; i++) {
+          const lt = lightnings[i];
+          const entry = this.lightningMeshes[i];
+          const xPos = lt.laneX * 6.0;
+          const yPos = -0.95;
+          entry.group.position.set(xPos, yPos, 2.5);
+
+          if (lt.state === 'warning') {
+            const pulse = 0.75 + Math.sin(lt.timer * 24) * 0.25;
+            const shrink = 1.15 - (lt.elapsed / lt.warningDuration) * 0.35;
+            entry.ring.scale.setScalar(shrink);
+            entry.inner.scale.setScalar(shrink);
+            entry.ringMat.color.setHex(lt.elapsed > lt.warningDuration * 0.65 ? 0xf97316 : 0xfacc15);
+            entry.ringMat.opacity = pulse;
+            entry.innerMat.opacity = 0.18 + (lt.elapsed / lt.warningDuration) * 0.25;
+            entry.boltGroup.visible = false;
+          } else {
+            // 落雷瞬間！
+            entry.ring.scale.setScalar(1.3);
+            entry.inner.scale.setScalar(1.3);
+            entry.ringMat.color.setHex(0xffffff);
+            entry.ringMat.opacity = 0.95;
+            entry.innerMat.opacity = 0.75;
+            entry.boltGroup.visible = true;
+            entry.boltGroup.rotation.y += 0.4;
+          }
+        }
+      }
+    }
+
+    /**
+     * メインゲームクラス（3D奥行きレーン進行）
+     */
+    class KawausoGame {
+      constructor() {
+        this.canvas = document.getElementById('gameCanvas');
+        this.ctx = this.canvas.getContext('2d');
+        this.threeCanvas = document.getElementById('threeCanvas');
+        this.kawauso3D = new Kawauso3DRenderer(this.threeCanvas);
+        this.sound = new SoundManager();
+
+        // UI要素
+        this.scoreDisplay = document.getElementById('scoreDisplay');
+        this.bestScoreDisplay = document.getElementById('bestScoreDisplay');
+        this.comboBadge = document.getElementById('comboBadge');
+        this.comboText = document.getElementById('comboText');
+        this.cyberShieldBadge = document.getElementById('cyberShieldBadge');
+        this.cyberShieldText = document.getElementById('cyberShieldText');
+        this.livesContainer = document.getElementById('livesContainer');
+
+        this.startModal = document.getElementById('startModal');
+        this.gameOverModal = document.getElementById('gameOverModal');
+        this.gameOverTitle = document.getElementById('gameOverTitle');
+        this.resultMessage = document.getElementById('resultMessage');
+        this.danceBanner = document.getElementById('danceBanner');
+        this.finalScoreEl = document.getElementById('finalScore');
+        this.finalBestScoreEl = document.getElementById('finalBestScore');
+
+        // ハイスコア読み込み
+        this.bestScore = parseInt(localStorage.getItem('kawauso_taiyaki_best') || '0', 10);
+        this.bestScoreDisplay.textContent = this.bestScore;
+
+        // ゲーム状態
+        this.state = 'START'; // START | PLAYING | GAMEOVER
+        this.score = 0;
+        this.lives = 3;
+        this.maxLives = 3;
+        this.combo = 0;
+        this.elapsedTime = 0;
+        this.gameSpeed = 240;
+
+        // カワウソダンス演出用状態
+        this.isDancing = false;
+        this.danceTime = 0;
+        this.confetti = [];
+
+        // プレイヤー状態（normX: -1..1 左右, normY: -1..1 上下）
+        this.player = {
+          normX: 0,
+          normY: 0,
+          targetNormX: 0,
+          targetNormY: 0,
+          vxNorm: 0,
+          swimPhase: 0,
+          invincibleTimer: 0,
+          happyTimer: 0,
+          shockTimer: 0,
+          cyberShieldTimer: 0
+        };
+
+        // エンティティ管理
+        this.items = [];
+        this.obstacles = [];
+        this.lightnings = [];
+        this.particles = [];
+        this.floatingTexts = [];
+        this.spawnTimer = 0;
+        this.lightningSpawnTimer = 5.5;
+        this.nextCrocScore = 5000;
+        this.screenFlashAlpha = 0;
+
+        // 四季カラーテーマ（スタート時は春、以降ワニ通過ごとに 夏→秋→冬→春 の順で変化）
+        this.seasonThemes = [
+          {
+            key: 'spring',
+            name: '🌸 春の季節',
+            bannerColor: '#f9a8d4',
+            bgGradient: 'linear-gradient(180deg, #4a1d42 0%, #83386b 48%, #2e8b75 100%)',
+            waterColor: 0x16a394,
+            waterEmissive: 0x064e3b,
+            streakColor: 0xfbcfe8,
+            rockColor: 0x57534e,
+            mossColor: 0x84cc16,
+            foliageColor: 0xf472b6,
+            fogColor: 0x5b2c52
+          },
+          {
+            key: 'summer',
+            name: '🌻 夏の季節',
+            bannerColor: '#38bdf8',
+            bgGradient: 'linear-gradient(180deg, #06283d 0%, #0d4b6e 50%, #146c94 100%)',
+            waterColor: 0x0b6e99,
+            waterEmissive: 0x052c42,
+            streakColor: 0xa5f3fc,
+            rockColor: 0x3b4d3b,
+            mossColor: 0x3f7d20,
+            foliageColor: 0x2d6a4f,
+            fogColor: 0x0b3954
+          },
+          {
+            key: 'autumn',
+            name: '🍁 秋の季節',
+            bannerColor: '#fb923c',
+            bgGradient: 'linear-gradient(180deg, #3b170b 0%, #7c2d12 50%, #b45309 100%)',
+            waterColor: 0x0e7490,
+            waterEmissive: 0x451a03,
+            streakColor: 0xfed7aa,
+            rockColor: 0x44403c,
+            mossColor: 0xd97706,
+            foliageColor: 0xea580c,
+            fogColor: 0x5c220e
+          },
+          {
+            key: 'winter',
+            name: '❄️ 冬の季節',
+            bannerColor: '#bae6fd',
+            bgGradient: 'linear-gradient(180deg, #0f172a 0%, #1e3a5f 50%, #476b8c 100%)',
+            waterColor: 0x1d4ed8,
+            waterEmissive: 0x0f172a,
+            streakColor: 0xffffff,
+            rockColor: 0x64748b,
+            mossColor: 0xe2e8f0,
+            foliageColor: 0xf8fafc,
+            fogColor: 0x1e3a5f
+          }
+        ];
+        this.seasonIndex = 0; // 最初は「春（index 0）」からスタート
+        this.applyCurrentSeason(false);
+
+        // 入力状態
+        this.keys = {};
+        this.pointerActive = false;
+
+        this.resize();
+        window.addEventListener('resize', () => this.resize());
+        this.bindEvents();
+
+        this.lastTime = performance.now();
+        requestAnimationFrame((t) => this.loop(t));
+      }
+
+      resize() {
+        const wrapper = document.getElementById('game-wrapper');
+        const rect = wrapper.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        this.width = rect.width;
+        this.height = rect.height;
+
+        this.canvas.width = this.width * dpr;
+        this.canvas.height = this.height * dpr;
+        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        if (this.kawauso3D) {
+          this.kawauso3D.resize(this.width, this.height);
+        }
+      }
+
+      bindEvents() {
+        document.getElementById('startBtn').addEventListener('click', () => {
+          this.sound.unlockOnGesture();
+          this.sound.playStart();
+          this.startGame();
+        });
+
+        document.getElementById('retryBtn').addEventListener('click', () => {
+          this.sound.unlockOnGesture();
+          this.sound.playStart();
+          this.startGame();
+        });
+
+        document.getElementById('dancePreviewBtn').addEventListener('click', () => {
+          this.sound.unlockOnGesture();
+          this.startKawausoDance(true);
+        });
+
+        const muteBtn = document.getElementById('muteBtn');
+        muteBtn.addEventListener('click', () => {
+          this.sound.unlockOnGesture();
+          const isMuted = this.sound.toggleMute();
+          document.getElementById('soundOnIcon').classList.toggle('hidden', isMuted);
+          document.getElementById('soundOffIcon').classList.toggle('hidden', !isMuted);
+          if (!isMuted) {
+            if (this.isDancing) {
+              this.sound.startDanceMusic();
+            } else if (this.state === 'PLAYING') {
+              this.updateBgmState();
+            }
+          }
+        });
+
+        window.addEventListener('keydown', (e) => {
+          this.keys[e.code] = true;
+          if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+            e.preventDefault();
+          }
+        });
+        window.addEventListener('keyup', (e) => {
+          this.keys[e.code] = false;
+        });
+
+        const updatePointerTarget = (clientX, clientY) => {
+          const rect = this.canvas.getBoundingClientRect();
+          const px = clientX - rect.left;
+          const py = clientY - rect.top;
+          // 画面の横位置・縦位置を -1..1 に変換
+          this.player.targetNormX = Math.max(-1, Math.min(1, ((px / this.width) - 0.5) * 2.2));
+          this.player.targetNormY = Math.max(-1, Math.min(1, (0.62 - (py / this.height)) * 2.4));
+        };
+
+        this.canvas.addEventListener('pointerdown', (e) => {
+          this.sound.unlockOnGesture();
+          if (this.state !== 'PLAYING') return;
+          this.pointerActive = true;
+          updatePointerTarget(e.clientX, e.clientY);
+        });
+
+        window.addEventListener('pointermove', (e) => {
+          if (this.state !== 'PLAYING') return;
+          if (e.pointerType === 'mouse' || this.pointerActive) {
+            updatePointerTarget(e.clientX, e.clientY);
+          }
+        });
+
+        window.addEventListener('pointerup', () => {
+          this.pointerActive = false;
+        });
+      }
+
+      startGame() {
+        this.state = 'PLAYING';
+        this.score = 0;
+        this.lives = this.maxLives;
+        this.combo = 0;
+        this.elapsedTime = 0;
+        this.gameSpeed = 240;
+        this.isDancing = false;
+        this.danceTime = 0;
+        this.confetti = [];
+        this.sound.stopDanceMusic();
+
+        this.items = [];
+        this.obstacles = [];
+        this.lightnings = [];
+        this.particles = [];
+        this.floatingTexts = [];
+        this.spawnTimer = 0.25;
+        this.lightningSpawnTimer = 4.5 + Math.random() * 2.5;
+        this.nextCrocScore = 5000;
+        this.screenFlashAlpha = 0;
+
+        // 季節を初期状態（春）にリセットし、スタート時に「🌸 春の季節」と表示
+        this.seasonIndex = 0;
+        this.applyCurrentSeason(true);
+
+        this.player.normX = 0;
+        this.player.normY = 0;
+        this.player.targetNormX = 0;
+        this.player.targetNormY = 0;
+        this.player.vxNorm = 0;
+        this.player.invincibleTimer = 0;
+        this.player.happyTimer = 0;
+        this.player.shockTimer = 0;
+        this.player.cyberShieldTimer = 0;
+
+        this.updateHUD();
+        this.startModal.classList.add('hidden');
+        this.gameOverModal.classList.add('hidden');
+        this.gameOverModal.classList.remove('dance-mode');
+        this.danceBanner.classList.add('hidden');
+        this.sound.setBgmMode('normal');
+      }
+
+      startKawausoDance(isManualPreview = false) {
+        this.isDancing = true;
+        this.danceTime = 0;
+        this.danceBanner.classList.remove('hidden');
+        this.gameOverModal.classList.add('dance-mode');
+        if (!isManualPreview) {
+          this.gameOverTitle.textContent = '🎉 ハイスコア達成！';
+          this.resultMessage.textContent = 'メカカワウソがサイバーたい焼きを抱えて歓喜のダンス！';
+        }
+        this.spawnConfetti();
+        this.sound.startDanceMusic();
+      }
+
+      spawnConfetti() {
+        const colors = ['#38bdf8', '#f472b6', '#fbbf24', '#34d399', '#a78bfa', '#ffffff'];
+        this.confetti = [];
+        for (let i = 0; i < 65; i++) {
+          this.confetti.push({
+            x: Math.random() * this.width,
+            y: Math.random() * this.height - this.height,
+            w: 7 + Math.random() * 6,
+            h: 4 + Math.random() * 5,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            vy: 80 + Math.random() * 110,
+            vx: (Math.random() - 0.5) * 60,
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 6
+          });
+        }
+      }
+
+      updateBgmState() {
+        if (this.state !== 'PLAYING') {
+          if (!this.isDancing) {
+            this.sound.setBgmMode('none');
+          }
+          return;
+        }
+        const hasCroc = this.obstacles.some((obs) => obs.type === 'crocodile');
+        if (this.player.cyberShieldTimer > 0) {
+          this.sound.setBgmMode('invincible');
+        } else if (hasCroc) {
+          this.sound.setBgmMode('croc');
+        } else {
+          this.sound.setBgmMode('normal');
+        }
+      }
+
+      gameOver() {
+        this.state = 'GAMEOVER';
+        this.sound.setBgmMode('none');
+        this.sound.playHit();
+        this.lightnings = [];
+        this.screenFlashAlpha = 0;
+        this.floatingTexts = [];
+        this.particles = [];
+
+        let isNewBest = false;
+        if (this.score > this.bestScore && this.score > 0) {
+          this.bestScore = this.score;
+          localStorage.setItem('kawauso_taiyaki_best', String(this.bestScore));
+          this.bestScoreDisplay.textContent = this.bestScore;
+          isNewBest = true;
+        }
+
+        this.finalScoreEl.textContent = this.score;
+        this.finalBestScoreEl.textContent = this.bestScore;
+
+        if (isNewBest) {
+          this.startKawausoDance(false);
+        } else {
+          this.isDancing = false;
+          this.danceBanner.classList.add('hidden');
+          this.gameOverModal.classList.remove('dance-mode');
+          this.gameOverTitle.textContent = 'ゲームオーバー';
+          this.resultMessage.textContent = '次はハイスコアでカワウソダンスを見よう！';
+        }
+
+        this.gameOverModal.classList.remove('hidden');
+      }
+
+      updateHUD() {
+        this.scoreDisplay.textContent = this.score;
+        if (this.combo >= 2) {
+          this.comboBadge.classList.remove('hidden');
+          this.comboText.textContent = `${this.combo} COMBO!`;
+        } else {
+          this.comboBadge.classList.add('hidden');
+        }
+
+        if (this.player.cyberShieldTimer > 0) {
+          this.cyberShieldBadge.classList.remove('hidden');
+          this.cyberShieldText.textContent = `⚡ ${this.player.cyberShieldTimer.toFixed(1)}s`;
+        } else {
+          this.cyberShieldBadge.classList.add('hidden');
+        }
+
+        let heartsHtml = '';
+        for (let i = 0; i < this.maxLives; i++) {
+          heartsHtml += i < this.lives
+            ? '<span class="text-base sm:text-lg">❤️</span>'
+            : '<span class="text-base sm:text-lg opacity-30">🖤</span>';
+        }
+        this.livesContainer.innerHTML = heartsHtml;
+      }
+
+      /**
+       * 現在の季節テーマを背景＆3D空間へ反映し、必要なら通知テキストを表示
+       */
+      applyCurrentSeason(showBanner = true) {
+        const theme = this.seasonThemes[this.seasonIndex % this.seasonThemes.length];
+        const wrapper = document.getElementById('game-wrapper');
+        if (wrapper) {
+          wrapper.style.background = theme.bgGradient;
+        }
+        if (this.kawauso3D) {
+          this.kawauso3D.applySeasonTheme(theme);
+        }
+        if (showBanner) {
+          this.addFloatingText(this.width * 0.5, this.height * 0.34, theme.name, theme.bannerColor);
+        }
+      }
+
+      /**
+       * 次の季節へ順番に切り替える（春→夏→秋→冬→春…）
+       */
+      advanceSeason() {
+        this.seasonIndex = (this.seasonIndex + 1) % this.seasonThemes.length;
+        this.applyCurrentSeason(true);
+      }
+
+      spawnEntity() {
+        const laneX = (Math.random() - 0.5) * 1.65;
+        const laneY = (Math.random() - 0.5) * 1.4;
+        const obstacleChance = Math.min(0.24 + this.elapsedTime * 0.004, 0.45);
+        const isObstacle = Math.random() < obstacleChance;
+
+        if (isObstacle) {
+          const types = ['log', 'can', 'urchin'];
+          const type = types[Math.floor(Math.random() * types.length)];
+          this.obstacles.push({
+            laneX,
+            laneY,
+            depthProgress: 0,
+            depthSpeed: (this.gameSpeed / 240) * (0.42 + Math.random() * 0.12),
+            type,
+            rot: Math.random() * Math.PI * 2,
+            rotSpeed: (Math.random() - 0.5) * 2.8
+          });
+        } else {
+          const r = Math.random();
+          let variant = 'anko';
+          let points = 100;
+
+          if (r > 0.90) {
+            variant = 'golden';
+            points = 500;
+          } else if (r > 0.82) {
+            variant = 'cyber';
+            points = 300;
+          } else if (r > 0.52) {
+            variant = 'custard';
+            points = 200;
+          }
+
+          this.items.push({
+            laneX,
+            laneY,
+            depthProgress: 0,
+            depthSpeed: (this.gameSpeed / 240) * (0.40 + Math.random() * 0.1),
+            variant,
+            points,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+      }
+
+      /**
+       * 5000点ごとに出現する巨大ワニをスポーン
+       */
+      spawnGiantCrocodile() {
+        const laneX = Math.max(-0.55, Math.min(0.55, (Math.random() - 0.5) * 1.1));
+        const laneY = 0.0;
+
+        this.obstacles.push({
+          laneX,
+          laneY,
+          depthProgress: 0,
+          depthSpeed: (this.gameSpeed / 240) * 0.38,
+          type: 'crocodile',
+          rot: 0,
+          rotSpeed: 2.4
+        });
+
+        this.sound.playCrocWarning();
+        this.addFloatingText(this.width * 0.5, this.height * 0.28, '🐊 巨大ワニ出現！！', '#4ade80');
+      }
+
+      /**
+       * 3Dワールド座標(x, y, z)を2Dキャンバス座標に投影（エフェクト表示用）
+       */
+      projectToScreen(x, y, z) {
+        const vec = new THREE.Vector3(x, y, z);
+        vec.project(this.kawauso3D.camera);
+        return {
+          x: (vec.x * 0.5 + 0.5) * this.width,
+          y: (-vec.y * 0.5 + 0.5) * this.height
+        };
+      }
+
+      spawnBurstParticles(screenX, screenY, color, count = 14) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 60 + Math.random() * 140;
+          this.particles.push({
+            x: screenX,
+            y: screenY,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            size: 3 + Math.random() * 4,
+            color,
+            life: 0.45 + Math.random() * 0.25,
+            maxLife: 0.7
+          });
+        }
+      }
+
+      addFloatingText(screenX, screenY, text, color) {
+        this.floatingTexts.push({
+          x: screenX,
+          y: screenY,
+          text,
+          color,
+          life: 0.85,
+          maxLife: 0.85
+        });
+      }
+
+      updatePlayer(dt) {
+        const p = this.player;
+        p.swimPhase += dt * 9.5;
+        if (p.invincibleTimer > 0) {
+          p.invincibleTimer = Math.max(0, p.invincibleTimer - dt);
+        }
+        if (p.happyTimer > 0) {
+          p.happyTimer = Math.max(0, p.happyTimer - dt);
+        }
+        if (p.shockTimer > 0) {
+          p.shockTimer = Math.max(0, p.shockTimer - dt);
+        }
+        if (p.cyberShieldTimer > 0) {
+          p.cyberShieldTimer = Math.max(0, p.cyberShieldTimer - dt);
+          this.updateHUD();
+        }
+
+        // キーボード操作（左右：ArrowLeft/Right/A/D、上下：ArrowUp/Down/W/S）
+        let kx = 0;
+        let ky = 0;
+        if (this.keys['ArrowLeft'] || this.keys['KeyA']) kx -= 1;
+        if (this.keys['ArrowRight'] || this.keys['KeyD']) kx += 1;
+        if (this.keys['ArrowUp'] || this.keys['KeyW']) ky += 1;
+        if (this.keys['ArrowDown'] || this.keys['KeyS']) ky -= 1;
+
+        if (kx !== 0 || ky !== 0) {
+          p.targetNormX = Math.max(-1, Math.min(1, p.targetNormX + kx * 1.9 * dt));
+          p.targetNormY = Math.max(-1, Math.min(1, p.targetNormY + ky * 1.9 * dt));
+        }
+
+        const prevX = p.normX;
+        const ease = 1 - Math.exp(-12 * dt);
+        p.normX += (p.targetNormX - p.normX) * ease;
+        p.normY += (p.targetNormY - p.normY) * ease;
+        p.vxNorm = (p.normX - prevX) / Math.max(dt, 0.001) * 0.35;
+      }
+
+      update(dt) {
+        if (this.isDancing) {
+          this.danceTime += dt;
+          for (const c of this.confetti) {
+            c.y += c.vy * dt;
+            c.x += Math.sin(this.danceTime * 3 + c.rot) * 35 * dt + c.vx * dt;
+            c.rot += c.vRot * dt;
+            if (c.y > this.height + 20) {
+              c.y = -15;
+              c.x = Math.random() * this.width;
+            }
+          }
+          return;
+        }
+
+        if (this.state !== 'PLAYING') return;
+
+        this.elapsedTime += dt;
+        this.gameSpeed = 240 + Math.min(this.elapsedTime * 5.5, 280);
+
+        this.updatePlayer(dt);
+        this.updateBgmState();
+
+        // スポーン管理
+        this.spawnTimer -= dt;
+        if (this.spawnTimer <= 0) {
+          this.spawnEntity();
+          const interval = Math.max(0.42, 0.92 - this.elapsedTime * 0.007);
+          this.spawnTimer = interval * (0.75 + Math.random() * 0.5);
+        }
+
+        // たまに発生する落雷スポーン管理
+        this.lightningSpawnTimer -= dt;
+        if (this.lightningSpawnTimer <= 0) {
+          // プレイヤー付近またはランダムレーンに落雷予知を発生
+          const aimAtPlayer = Math.random() < 0.65;
+          const targetLaneX = aimAtPlayer
+            ? Math.max(-0.85, Math.min(0.85, this.player.normX + (Math.random() - 0.5) * 0.35))
+            : (Math.random() - 0.5) * 1.7;
+          this.lightnings.push({
+            laneX: targetLaneX,
+            state: 'warning',
+            elapsed: 0,
+            timer: 0,
+            warningDuration: 1.35,
+            strikeDuration: 0.28,
+            hasStruck: false
+          });
+          this.sound.playThunderWarning();
+          const screenPos = this.projectToScreen(targetLaneX * 6.0, 0.4, 2.5);
+          this.addFloatingText(screenPos.x, screenPos.y - 24, '⚡!', '#facc15');
+          this.lightningSpawnTimer = Math.max(4.5, 8.5 - this.elapsedTime * 0.04) + Math.random() * 3.0;
+        }
+
+        if (this.screenFlashAlpha > 0) {
+          this.screenFlashAlpha = Math.max(0, this.screenFlashAlpha - dt * 2.8);
+        }
+
+        const isProtected = this.player.invincibleTimer > 0 || this.player.cyberShieldTimer > 0;
+
+        // 落雷の更新 & ダメージ判定
+        for (let i = this.lightnings.length - 1; i >= 0; i--) {
+          const lt = this.lightnings[i];
+          lt.timer += dt;
+          lt.elapsed += dt;
+
+          if (lt.state === 'warning') {
+            if (lt.elapsed >= lt.warningDuration) {
+              lt.state = 'strike';
+              lt.elapsed = 0;
+              this.screenFlashAlpha = 0.45;
+              this.sound.playThunderStrike();
+
+              const strikePos = this.projectToScreen(lt.laneX * 6.0, -0.3, 2.5);
+              this.spawnBurstParticles(strikePos.x, strikePos.y, '#fef08a', 22);
+
+              // 落雷範囲内にいて無敵でなければ感電ダメージ！
+              if (!isProtected && Math.abs(this.player.normX - lt.laneX) < 0.26) {
+                this.lives--;
+                this.combo = 0;
+                this.player.invincibleTimer = 1.4;
+                this.player.shockTimer = 0.95;
+
+                this.addFloatingText(strikePos.x, strikePos.y - 18, 'ZAP!! ⚡', '#facc15');
+                this.updateHUD();
+
+                if (this.lives <= 0) {
+                  this.gameOver();
+                  return;
+                }
+              }
+            }
+          } else if (lt.state === 'strike') {
+            if (lt.elapsed >= lt.strikeDuration) {
+              this.lightnings.splice(i, 1);
+            }
+          }
+        }
+
+        // 川の左右の岩（岸）への衝突判定
+        if (!isProtected && Math.abs(this.player.normX) >= 0.93) {
+          this.lives--;
+          this.combo = 0;
+          this.player.invincibleTimer = 1.4;
+          this.player.shockTimer = 0.85;
+          this.sound.playHit();
+
+          // 岩から少し中央側へバウンドさせる
+          const sideSign = Math.sign(this.player.normX);
+          this.player.normX = sideSign * 0.72;
+          this.player.targetNormX = sideSign * 0.65;
+
+          const rockPos = this.projectToScreen(sideSign * 5.8, -0.25 + this.player.normY * 1.85, 2.5);
+          this.spawnBurstParticles(rockPos.x, rockPos.y, '#fb7185', 18);
+          this.addFloatingText(rockPos.x, rockPos.y - 14, 'ROCK HIT!', '#fb7185');
+
+          this.updateHUD();
+          if (this.lives <= 0) {
+            this.gameOver();
+            return;
+          }
+        }
+
+        // 3D たい焼きの更新 & キャッチ判定
+        for (let i = this.items.length - 1; i >= 0; i--) {
+          const item = this.items[i];
+          item.depthProgress += item.depthSpeed * dt;
+          item.phase += dt * 5.5;
+
+          if (item.depthProgress >= 0.84 && item.depthProgress <= 1.12) {
+            const dx = Math.abs(this.player.normX - item.laneX);
+            const dy = Math.abs(this.player.normY - item.laneY);
+            if (dx < 0.34 && dy < 0.52) {
+              this.combo++;
+              const comboBonus = Math.min(this.combo - 1, 10) * 20;
+              const gained = item.points + comboBonus;
+              this.score += gained;
+              this.player.happyTimer = 0.75;
+
+              if (item.variant === 'golden' && this.lives < this.maxLives) {
+                this.lives++;
+              }
+              if (item.variant === 'cyber') {
+                this.player.cyberShieldTimer = 5.0;
+              }
+
+              this.sound.playCatch(item.variant, this.combo);
+
+              // 5000点ごとに巨大ワニ出現！
+              if (this.score >= this.nextCrocScore) {
+                this.spawnGiantCrocodile();
+                this.nextCrocScore += 5000;
+              }
+
+              const screenPos = this.projectToScreen(item.laneX * 6.2, -0.35 + item.laneY * 2.1, 2.5);
+              const burstColor = item.variant === 'cyber' ? '#38bdf8' : (item.variant === 'golden' ? '#facc15' : '#fb923c');
+              this.spawnBurstParticles(screenPos.x, screenPos.y, burstColor, item.variant === 'cyber' ? 24 : 16);
+              this.addFloatingText(
+                screenPos.x,
+                screenPos.y - 16,
+                item.variant === 'cyber' ? `+${gained} ⚡5秒無敵!` : `+${gained}`,
+                burstColor
+              );
+
+              this.updateHUD();
+              this.items.splice(i, 1);
+              continue;
+            }
+          }
+
+          if (item.depthProgress > 1.15) {
+            this.combo = 0;
+            this.updateHUD();
+            this.items.splice(i, 1);
+          }
+        }
+
+        // 3D 障害物の更新 & 衝突判定（見た目と一致するよう奥行きの判定幅を調整）
+        for (let i = this.obstacles.length - 1; i >= 0; i--) {
+          const obs = this.obstacles[i];
+          obs.depthProgress += obs.depthSpeed * dt;
+          obs.rot += obs.rotSpeed * dt;
+
+          if (obs.depthProgress >= 0.88 && obs.depthProgress <= 1.09 && !isProtected) {
+            const dx = Math.abs(this.player.normX - obs.laneX);
+            const dy = Math.abs(this.player.normY - obs.laneY);
+            const hitX = obs.type === 'crocodile' ? 0.44 : 0.28;
+            const hitY = obs.type === 'crocodile' ? 0.56 : 0.44;
+            if (dx < hitX && dy < hitY) {
+              this.lives--;
+              this.combo = 0;
+              this.player.invincibleTimer = 1.4;
+              this.player.shockTimer = 0.85;
+              this.sound.playHit();
+
+              const screenPos = this.projectToScreen(obs.laneX * 6.2, -0.35 + obs.laneY * 1.85, 2.5);
+              this.spawnBurstParticles(screenPos.x, screenPos.y, '#fb7185', 18);
+              this.addFloatingText(
+                screenPos.x,
+                screenPos.y - 12,
+                obs.type === 'crocodile' ? 'CHOMP!! 🐊' : 'OUCH!',
+                '#fb7185'
+              );
+
+              this.updateHUD();
+              if (obs.type !== 'crocodile') {
+                this.obstacles.splice(i, 1);
+              }
+
+              if (this.lives <= 0) {
+                this.gameOver();
+                return;
+              }
+              continue;
+            }
+          }
+
+          if (obs.depthProgress > 1.15) {
+            if (obs.type === 'crocodile') {
+              // 5000点ごとに出現したワニが通過して消えたタイミングで次の季節カラーへ変化！
+              this.advanceSeason();
+            }
+            this.obstacles.splice(i, 1);
+          }
+        }
+
+        // パーティクル更新
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+          const pt = this.particles[i];
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.life -= dt;
+          if (pt.life <= 0) this.particles.splice(i, 1);
+        }
+
+        // フローティングスコア更新
+        for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+          const ft = this.floatingTexts[i];
+          ft.y -= 45 * dt;
+          ft.life -= dt;
+          if (ft.life <= 0) this.floatingTexts.splice(i, 1);
+        }
+      }
+
+      drawDanceStageEffects(ctx) {
+        ctx.save();
+        const grad = ctx.createRadialGradient(
+          this.width * 0.5, this.height * 0.45, 20,
+          this.width * 0.5, this.height * 0.45, this.width * 0.55
+        );
+        grad.addColorStop(0, 'rgba(56, 189, 248, 0.25)');
+        grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, this.width, this.height);
+
+        for (const c of this.confetti) {
+          ctx.save();
+          ctx.translate(c.x, c.y);
+          ctx.rotate(c.rot);
+          ctx.fillStyle = c.color;
+          ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+
+      draw() {
+        const ctx = this.ctx;
+        ctx.clearRect(0, 0, this.width, this.height);
+
+        if (this.isDancing) {
+          this.drawDanceStageEffects(ctx);
+        }
+
+        // 3D空間（川・メカカワウソ・たい焼き・障害物）をレンダリング
+        this.kawauso3D.render(this);
+
+        // 落雷時の画面フラッシュ演出
+        if (this.screenFlashAlpha > 0) {
+          ctx.save();
+          ctx.fillStyle = `rgba(254, 249, 195, ${this.screenFlashAlpha})`;
+          ctx.fillRect(0, 0, this.width, this.height);
+          ctx.restore();
+        }
+
+        // 2Dヒットパーティクル描画
+        for (const pt of this.particles) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // 2Dフローティングスコア描画
+        for (const ft of this.floatingTexts) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+          ctx.font = '900 22px "M PLUS Rounded 1c", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = 'rgba(2, 16, 28, 0.85)';
+          ctx.strokeText(ft.text, ft.x, ft.y);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, ft.x, ft.y);
+          ctx.restore();
+        }
+      }
+
+      loop(now) {
+        const dt = Math.min((now - this.lastTime) / 1000, 0.05);
+        this.lastTime = now;
+        this.lastDt = dt;
+
+        this.update(dt);
+        this.draw();
+
+        requestAnimationFrame((t) => this.loop(t));
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        new KawausoGame();
+      } catch (err) {
+        console.error('Game initialization failed:', err);
+      }
+    });
+  </script>
+</body>
+</html>
