@@ -69,14 +69,36 @@ button{touch-action:manipulation}
  #list{columns:2;column-gap:25px;line-height:1.3}
  #list>div{break-inside:avoid}
 }
+
+body{min-height:100vh;min-height:100dvh}
+@media(any-pointer:coarse),(max-width:760px){
+ body{overscroll-behavior:none;touch-action:none}
+ #pads.running{pointer-events:none}
+ #pads.running #guide{position:static;grid-column:1/-1;border:1px solid #deff4377;color:#deff43;padding:12px 22px}
+ #pads #begin:last-child{justify-self:center}
+ #scores,#music{font-size:clamp(10px,3vw,13px);padding:2px}
+ #scores:disabled{visibility:hidden}
+ aside.compact:not(.open){display:block;position:fixed;top:calc(var(--top) + 46px);right:var(--edge);width:clamp(64px,19vw,95px);box-sizing:border-box;padding:4px;max-height:none;overflow:visible;cursor:pointer;background:#081421df;zoom:1}
+ aside.compact:not(.open)>:not(#list){display:none}
+ aside.compact:not(.open) #list{margin:0;columns:auto;font:700 clamp(10px,2.7vw,13px)/1.4 monospace}
+ aside.compact:not(.open) #list>div{padding:1px 0}
+ aside.open{position:fixed;z-index:7}
+ aside.open #list{display:grid;grid-template-columns:1fr;column-gap:18px}
+ #scores{position:fixed}
+ #cue{pointer-events:none}
+}
+@media(max-height:550px) and (min-width:425px){
+ aside.open #list{grid-template-columns:1fr 1fr;grid-template-rows:repeat(5,auto);grid-auto-flow:column}
+ aside.compact:not(.open) #list{font-size:11px}
+}
 </style>
 <div id="boot">ゲームのスクリプトを実行できません（A1）。JavaScriptの設定とコンテンツブロッカーをご確認ください。</div>
-<canvas id="light"></canvas>
-<button id="scores">TOP 10</button>
-<div id="pads"><div id="guide"></div><button id="begin">スタート</button><button hidden data-step="-1">◀ 左足</button><button hidden data-step="1">右足 ▶</button></div>
+<canvas hidden id="light"></canvas>
+<button id="scores" aria-controls="ranking" aria-expanded="false">TOP 10</button>
+<div id="pads"><div id="guide"></div><button id="begin">スタート</button></div>
 <header><em>///</em> 100M<small>APEX SPRINT</small></header>
 <section>TIME <span>SEC</span><canvas id="led" width="540" height="148"></canvas><span id="speed"></span><div id="meters"></div><div id="bar"><div id="fill"></div></div></section>
-<aside><b>TOP 10</b><span>タイム（秒）</span><div id="list"></div><button id="wipe">記録をクリア</button></aside>
+<aside id="ranking"><b>TOP 10</b><span>タイム（秒）</span><div id="list"></div><button id="wipe">記録をクリア</button></aside>
 <button id="music">♫　音楽 ON</button><main id="cue"></main><footer id="hint"></footer>
 <script>(function(){
 var boot=document.getElementById('boot')
@@ -196,12 +218,16 @@ records.splice(mark,0,end);records.length=Math.min(10,records.length);rank()
 try{localStorage.apex100=JSON.stringify(records)}catch(e){hint.textContent+='（保存不可）'}
 ;[523,659,784,1046].forEach((f,i)=>sound(f,.55,.15,'triangle',((audio||{}).currentTime||0)+i*.1))
 }else{d+=move;if(now>start+30000){strike(now);return}v*=Math.exp(-drag*dt);last=now}}
-const panel=document.querySelector('aside'), padsEl=document.querySelector('#pads'), beginBtn=document.querySelector('#begin'), guideEl=document.querySelector('#guide'), scoreBtn=document.querySelector('#scores'), steps=[...padsEl.querySelectorAll('[data-step]')]
+const panel=document.querySelector('aside'), padsEl=document.querySelector('#pads'), beginBtn=document.querySelector('#begin'), guideEl=document.querySelector('#guide'), scoreBtn=document.querySelector('#scores')
 function showRank(open){
  panel.classList.toggle('open',open)
+ scoreBtn.setAttribute('aria-expanded',String(open))
  scoreBtn.textContent=open?'閉じる':'TOP 10'
 }
-scoreBtn.onclick=()=>showRank(!panel.classList.contains('open'))
+press(scoreBtn,()=>showRank(!panel.classList.contains('open')))
+panel.addEventListener('click',e=>{
+ if(e.target!==wipe && !panel.classList.contains('open'))showRank(true)
+})
 function press(el,fn){
  let lastPress=-Infinity
  function down(e){
@@ -222,12 +248,36 @@ press(beginBtn,()=>{
  quiet=performance.now()
  updatePads()
 })
-for(const btn of steps)press(btn,()=>{
- const now=performance.now()
+
+// Track one finger, counting distance from the last turn, even on slow drags.
+let finger=null,anchor=0,dir=0
+document.addEventListener('touchstart',e=>{
+ if(finger!==null||e.target.closest('button,aside')||panel.classList.contains('open'))return
+ if(![4,1,2].includes(state))return
+ const t=e.changedTouches[0]
+ finger=t.identifier;anchor=t.clientX;dir=0
+},{passive:true})
+document.addEventListener('touchmove',e=>{
+ if(finger===null)return
+ const t=Array.from(e.changedTouches).find(t=>t.identifier===finger)
+ if(!t)return
+ if(e.cancelable)e.preventDefault()
+ const x=t.clientX,now=performance.now()
  advance(now)
- if(state===1||state===2)step(+btn.dataset.step,now)
+ if(state===4){anchor=x;return}
+ if(state!==1&&state!==2)return
+ if((x-anchor)*dir>0){anchor=x;return}
+ if(Math.abs(x-anchor)<Math.min(28,Math.max(16,innerWidth*.05)))return
+ dir=Math.sign(x-anchor);anchor=x
+ step(dir,now)
  updatePads()
-})
+},{passive:false})
+function lift(e){
+ if(Array.from(e.changedTouches).some(t=>t.identifier===finger))finger=null
+}
+document.addEventListener('touchend',lift)
+document.addEventListener('touchcancel',lift)
+window.addEventListener('blur',()=>finger=null)
 let lastUI=''
 function updatePads(){
  const key=[state,foot,end,enabled].join('/')
@@ -239,14 +289,12 @@ function updatePads(){
  beginBtn.hidden=!idle
  beginBtn.textContent=state===3?'もう一度走る':'スタート'
  padsEl.classList.toggle('running',!idle)
- for(const btn of steps){
- btn.hidden=idle
- btn.classList.toggle('next',state===2&&foot===-Number(btn.dataset.step))
- }
- guideEl.textContent=['GO! が出たら左右を交互にタップ','GO! が出るまで待とう','左右交互にタップ',(end/100).toFixed(2)+' 秒','位置について…','フライング！','時間切れ'][state]
+ panel.classList.toggle('compact',idle)
+ if(idle)finger=null
+ guideEl.textContent=['GO! で指を左右にスライド','GO! が出るまで待とう','◀　指を左右に往復　▶',(end/100).toFixed(2)+' 秒','位置について…','フライング！','時間切れ'][state]
 }
 window.onpointermove=e=>{
-if(e.pointerType!=='mouse')return
+if(e.pointerType!=='mouse'||e.target.closest('button,aside'))return
 if((e.sourceCapabilities||{}).firesTouchEvents||panel.classList.contains('open'))return
 
 let delta=px===null?0:e.clientX-px;px=e.clientX
@@ -279,9 +327,11 @@ phase+=(target-phase)*(1-Math.exp(-dt*16))
 
 requestAnimationFrame(frame)
 if(window.drawRace){
- try{window.drawRace(now,state,d,v,phase,setAt);light.hidden=true;return}
+ try{window.drawRace(now,state,d,v,phase,setAt,stamp);light.hidden=true;return}
  catch(err){console.warn(err);window.drawRace=null;document.querySelectorAll('body>canvas:not(#light)').forEach(c=>c.hidden=true)}
 }
+if(document.readyState==='loading')return
+light.hidden=false
 drawLight()
 }
 const light=document.getElementById('light')
@@ -504,10 +554,10 @@ legs.push({s,thigh,shin,arm,fore,shoe,ankle,r,hand})
 const fx=document.createElement('canvas'),ctx=fx.getContext('2d')
 fx.style.cssText='position:absolute;inset:0;pointer-events:none;z-index:1'
 document.body.append(fx)
-function flash(now,state){
+function flash(now,state,stamp){
  fx.hidden=state!==6
  if(fx.hidden){if(fx.width)fx.width=0;return}
- fx.width=innerWidth;fx.height=innerHeight
+ if(fx.width!==innerWidth||fx.height!==innerHeight){fx.width=innerWidth;fx.height=innerHeight}else{ctx.clearRect(0,0,innerWidth,innerHeight);ctx.globalAlpha=1}
  let t=(now-stamp)/1000
  hips.updateMatrixWorld(true)
  function at(o,x=0,y=0,z=0){
@@ -542,7 +592,7 @@ function flash(now,state){
  ctx.globalAlpha=1;ctx.textAlign='center';ctx.fillStyle='#ff3030';ctx.font='italic 900 '+46*u+'px Arial';ctx.strokeStyle='#210310';ctx.lineWidth=6*u;ctx.strokeText('TIME UP',innerWidth/2,innerHeight*.82);ctx.fillText('TIME UP',innerWidth/2,innerHeight*.82)
 }
 
-window.drawRace=function(now,state,d,v,phase,setAt){
+window.drawRace=function(now,state,d,v,phase,setAt,stamp){
 let a=Math.min(1,d/3),p=Math.cos(phase)*Math.min(1,v/3),mix=(x,y)=>x+(y-x)*a
 let h=.69+.22*(state===1?Math.max(0,Math.min(1,(now-setAt)/430)):state===2?1:0)
 hips.position.set(0,mix(h,1.036-.065*Math.sin(phase)**2),.60*(1-a)-d)
@@ -569,6 +619,6 @@ hand.parent.scale.y=1/fore.scale.y
 C.position.set((1-a)*1.32,mix(1.26,1.78)+.025*Math.sin(2*phase)*a,mix(2.52,3.86)-d)
 C.lookAt(0,mix(.545,1.02),.58*(1-a)-d)
 sun.position.set(5,8,-d-4);sun.target.position.z=-d
-hips.visible=true;if(!painted||state!==0){R.render(S,C);painted=state===0}flash(now,state);}
+hips.visible=true;if(!painted||state!==0){R.render(S,C);painted=state===0}flash(now,state,stamp);}
 
 })()</script></html>
