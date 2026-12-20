@@ -16,10 +16,11 @@ footer{bottom:4%;padding:13px 24px;font-size:15px}
 main{top:28%;font:italic 1000 clamp(34px,5vw,82px) Arial;text-shadow:0 4px 14px #06173399}
 i{color:#deff43;margin:0 10px} @media(max-height:590px){aside{zoom:.75}button{top:23%}main{top:34%}footer{bottom:1%}}
 main.foul{color:#ff3030;text-shadow:0 3px 4px #160303;-webkit-text-stroke:1px #370000;background:#100810dc;padding:4px 24px;border-radius:10px}
+#wipe{position:static;width:100%;margin-top:10px;padding:7px 0;font-weight:bold;border-radius:6px;background:#23354a}#wipe:hover{color:#ffbbaa;border-color:#ff967a}#wipe:disabled{opacity:.55;cursor:default}
 </style>
 <header><em>///</em> 100M<small>APEX SPRINT</small></header>
 <section>TIME <span>SEC</span><canvas id="led" width="540" height="148"></canvas><span id="speed"></span><div id="meters"></div><div id="bar"><div id="fill"></div></div></section>
-<aside><b>TOP 10</b><span>記録</span><div id="list"></div></aside>
+<aside><b>TOP 10</b><span>記録</span><div id="list"></div><button id="wipe">記録をクリア</button></aside>
 <button id="music">♫　音楽 ON</button><main id="cue"></main><footer id="hint"></footer>
 <script>
 console.warn('Scripts "build/three.js" and "build/three.min.js" are deprecated with r150+, and will be removed with r160. Please use ES Modules or alternatives: https://threejs.org/docs/index.html#manual/en/introduction/Installation'),
@@ -90,7 +91,16 @@ contour(hips,kit,[[-.125,0,0],[-.09,.158,.125,.018],[0,.203,.151,.018],[.06,.19,
 oval(body,skin,0,.556,-.009,.074,.135,.077)
 let head=group(body,0,.61,-.028)
 contour(head,skin,[[-.035,0,0,-.07],[-.02,.064,.071,-.045],[.046,.091,.105,-.014],[.108,.095,.108],[.17,.083,.088],[.21,0,0]])
-contour(head,0x171316,[[.076,.089,.095,.016],[.122,.098,.113,.005],[.166,.091,.102],[.19,.072,.085],[.207,.046,.054],[.215,0,0]])
+contour(head,0x352423,[[.062,.076,.082,.023],[.098,.097,.109,.006],[.14,.096,.111],[.178,.085,.1],[.205,0,0]])
+contour(head,0x15131a,[[.115,.096,.111,.003],[.15,.099,.115],[.192,.097,.111],[.226,.081,.095,-.008],[.247,.048,.064,-.022],[.252,0,0]])
+const curls=add(head,new T.InstancedMesh(new T.SphereGeometry(1,10,8),new T.MeshStandardMaterial({roughness:.86}),230),0,0,0)
+for(let j=0;j<230;j++){
+ let t=j*2.39996,f=j/230,r=Math.sqrt(1-f*f),lock=new T.Object3D
+ lock.position.set(.089*r*Math.cos(t),.17+.073*f-.014*r*Math.sin(t),.105*r*Math.sin(t)-.014*f)
+ lock.scale.set(.014,.018+.009*Math.sin(j*31)**2,.016)
+ lock.rotation.x=.43;lock.rotation.z=-.28
+ lock.updateMatrix();curls.setMatrixAt(j,lock.matrix);curls.setColorAt(j,new T.Color([0x171317,0x211b1b,0x100f14][j%3]))
+}
 let bib=tex(512,320,g=>{g.fillStyle='white';g.fillRect(0,0,512,320);g.fillStyle='#102139';g.fillRect(0,0,512,64);g.fillStyle='white';g.font='bold 44px Arial';g.textAlign='center';g.fillText('A P E X',256,48);g.fillStyle='#102139';g.font='italic 1000 255px Arial';g.fillText('04',256,282)})
 box(body,bib,0,.372,.14,.237,.15,.004)
 let rail=group(S,0,0,0)
@@ -169,6 +179,16 @@ legs.push({s,thigh,shin,arm,fore,shoe,ankle,r,hand})
 }
 let records=[],state=0,start=0,last=0,d=0,v=0,foot=0,phase=0,target=0,end=0,mark=-1,acc=0,px=null,stamp=0,enabled=true,audio,beat=0,next=0
 try{records=JSON.parse(localStorage.apex100||'[]')}catch{}
+const wipe=document.getElementById('wipe')
+wipe.onmouseenter=()=>{if(state===4)reset()}
+wipe.onclick=()=>{
+ if(!records.length||![0,3,4].includes(state))return
+ if(state===4)reset()
+ if(!confirm('TOP10の記録をすべて削除しますか？この操作は取り消せません。'))return
+ try{localStorage.removeItem('apex100')}catch{alert('保存された記録を削除できませんでした。');return}
+ records=[];mark=-1;rank()
+ if(state===3)cue.textContent='FINISH'
+}
 function rank(){list.innerHTML=Array.from({length:10},(_,i)=>{let line=String(i+1).padStart(2,'0')+'<span>'+(records[i]!=null?(records[i]/100).toFixed(2):'--.--')+'</span>';return '<div>'+(mark===i?'<b>'+line+'</b>':line)+'</div>'}).join('')}
 rank()
 function display(t){
@@ -315,7 +335,7 @@ try{localStorage.apex100=JSON.stringify(records)}catch{hint.textContent+='（保
 }else{d+=move;if(now>start+30000){strike(now);return}v*=Math.exp(-drag*dt);last=now}}
 onmousemove=e=>{
 let delta=px===null?0:e.clientX-px;px=e.clientX
-if(!delta||e.target===music)return
+if(!delta||e.target===music||e.target===wipe)return
 let now=performance.now();advance(now)
 if(state===5||state===6)return
 if(state===4){quiet=now;return}
@@ -331,6 +351,7 @@ v=Math.min(12.25,v+2.36);sound(105,.085,.1,'sine',undefined,.34)}}
 let prev=performance.now(),count=0
 function frame(){
 let now=performance.now(),dt=(now-prev)/1000;prev=now;advance(now)
+wipe.disabled=!records.length||![0,3,4].includes(state)
 if(state===1&&now>=setAt)cue.textContent='Set'
 if(state===2)cue.textContent=now-start<570?'GO!':''
 if(state===3&&now-stamp>1800)hint.textContent=(end/100).toFixed(2)+' 秒　•　左右に振って再挑戦'
@@ -338,10 +359,10 @@ display(state===6?3000:state===3?end:state===2?Math.floor((now-start)/10):0)
 meters.textContent=d.toFixed(1)+' M';speed.textContent=(v*3.6).toFixed(1)+' KM/H';fill.style.width=d+'%'
 phase+=(target-phase)*(1-Math.exp(-dt*16))
 let a=Math.min(1,d/3),p=Math.cos(phase)*Math.min(1,v/3),mix=(x,y)=>x+(y-x)*a
-let h=.69+.047*(state===1?Math.max(0,Math.min(1,(now-setAt)/430)):state===2?1:0)
+let h=.69+.22*(state===1?Math.max(0,Math.min(1,(now-setAt)/430)):state===2?1:0)
 hips.position.set(0,mix(h,1.036-.065*Math.sin(phase)**2),.60*(1-a)-d)
 body.rotation.x=mix(-1.40+(h-.69)*-2.15,-.175);body.rotation.y=.15*p*a
-head.rotation.x=mix(.38,.16)
+head.rotation.x=mix(.38+(h-.69)*1.25,.16)
 for(let {s,thigh,shin,arm,fore,shoe,ankle,r,hand} of legs){
 let b=p*s,y=h-ankle.y,z=.6-ankle.z
 let k=Math.acos((y*y+z*z-.485**2-.47**2)/(2*.485*.47))
