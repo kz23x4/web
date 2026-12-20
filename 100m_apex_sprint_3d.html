@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><meta charset=utf-8><meta name="viewport" content="width=device-width"><title>APEX • 100m Sprint</title>
+<!doctype html><html lang="ja"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>APEX • 100m Sprint</title>
 <style>
 body{margin:0;overflow:hidden;color:white;font:bold 14px Arial,sans-serif;user-select:none;background:linear-gradient(#2588cf,#daf5ff 34%,#fff)}
 body>canvas:not([hidden]){display:block}body>canvas[hidden]{display:none!important}section,aside,header,footer,button,main{position:absolute}
@@ -17,7 +17,36 @@ main{top:28%;font:italic 1000 clamp(34px,5vw,82px) Arial;text-shadow:0 4px 14px 
 i{color:#deff43;margin:0 10px} @media(max-height:590px){aside{zoom:.75}button{top:23%}main{top:34%}footer{bottom:1%}}
 main.foul{color:#ff3030;text-shadow:0 3px 4px #160303;-webkit-text-stroke:1px #370000;background:#100810dc;padding:4px 24px;border-radius:10px}
 #wipe{position:static;width:100%;margin-top:10px;padding:7px 0;font-weight:bold;border-radius:6px;background:#23354a}#wipe:hover{color:#ffbbaa;border-color:#ff967a}#wipe:disabled{opacity:.55;cursor:default}
+#pads,#scores{display:none}
+@media(any-pointer:coarse),(max-width:760px){
+body{--top:max(7px,env(safe-area-inset-top));--edge:max(10px,env(safe-area-inset-left),env(safe-area-inset-right));--base:max(12px,env(safe-area-inset-bottom));--pad:clamp(60px,14dvh,112px);touch-action:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+header,footer{display:none}
+section{top:var(--top);padding:6px 8px;letter-spacing:0;font-size:10px}
+#led{width:clamp(118px,34vw,165px);margin:3px 0}
+#music,#scores{display:block;top:var(--top);padding:4px;width:21vw;max-width:96px;height:44px;font:bold 12px Arial}
+#music{left:var(--edge)}
+#scores{left:auto;right:var(--edge);color:#deff43}
+aside{display:none;zoom:1;top:calc(var(--top) + 48px);right:var(--edge);z-index:5;max-height:calc(100dvh - var(--top) - var(--base) - 85px);overflow:auto;touch-action:pan-y}
+aside.open{display:block}
+main{top:max(calc(var(--top) + 103px),23%);font-size:clamp(25px,8vw,44px)}
+#pads{display:grid;position:absolute;bottom:var(--base);left:var(--edge);right:var(--edge);gap:10px;grid-template-columns:1fr 1fr;z-index:2}
+#pads button{position:static;height:var(--pad);font:bold 22px Arial;border-radius:18px;touch-action:none}
+#pads button:active,#pads .next{background:#deff43;color:#081421}
+#pads #begin{grid-column:1/-1;background:#deff43;color:#081421;width:min(100%,330px);justify-self:center;height:min(70px,var(--pad))}
+#guide{grid-column:1/-1;justify-self:center;background:#081421eb;padding:7px 12px;border-radius:10px;font-size:13px}
+@media(max-height:500px){
+#led{width:116px}
+main{top:calc(var(--top) + 85px);font-size:26px}
+#pads{gap:4px;grid-template-columns:1fr 1fr}
+#pads button:not(#begin){width:30vw}
+#pads button:last-child{justify-self:end}
+#guide{font-size:12px;padding:5px 8px}
+#pads.running #guide{position:absolute;bottom:0}
+}
+}
 </style>
+<button id="scores">TOP 10</button>
+<div id="pads"><div id="guide"></div><button id="begin">スタート</button><button data-step="-1">◀ 左足</button><button data-step="1">右足 ▶</button></div>
 <header><em>///</em> 100M<small>APEX SPRINT</small></header>
 <section>TIME <span>SEC</span><canvas id="led" width="540" height="148"></canvas><span id="speed"></span><div id="meters"></div><div id="bar"><div id="fill"></div></div></section>
 <aside><b>TOP 10</b><span>記録</span><div id="list"></div><button id="wipe">記録をクリア</button></aside>
@@ -34,7 +63,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 </script><script>
 const T=THREE,S=new T.Scene,C=new T.PerspectiveCamera(55,1,.04,240),R=new T.WebGLRenderer({alpha:true,antialias:true})
 document.body.append(R.domElement)
-onresize=()=>{C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix();R.setPixelRatio(Math.min(devicePixelRatio,1.5));R.setSize(innerWidth,innerHeight)};onresize()
+onresize=()=>{C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix();R.setPixelRatio(Math.min(devicePixelRatio,navigator.maxTouchPoints?1.15:1.5));R.setSize(innerWidth,innerHeight)};onresize()
 S.fog=new T.FogExp2(0xcfe8ff,.009)
 S.add(new T.HemisphereLight(0xfffaff,0xffd1bc,1.65))
 let sun=new T.DirectionalLight(0xfff4de,2.15);S.add(sun,sun.target)
@@ -269,7 +298,7 @@ fx.style.cssText='position:absolute;inset:0;pointer-events:none;z-index:1'
 document.body.append(fx)
 function strike(now){
  state=6;stamp=now;v=0;cue.textContent='';hint.textContent='30秒経過　スタートに戻ります'
- if(audio?.state==='running'){
+ if(audio?.state==='running'&&clips.shot){
  let src=audio.createBufferSource(),filter=audio.createBiquadFilter()
  src.buffer=clips.shot;src.playbackRate.value=.54;filter.frequency.value=1100
  src.connect(filter).connect(audio.destination);src.start()
@@ -316,7 +345,7 @@ function flash(now){
 function advance(now){
 if(state===6&&now-stamp>=1000)reset()
 
-if(state===4&&audio&&audio.state!=='running'){hint.textContent='初回のみ画面をクリックして音声を有効にしてください';quiet=now;return}
+if(state===4&&audio&&audio.state!=='running'&&getComputedStyle(padsEl).display==='none'){hint.textContent='初回のみ画面をクリックして音声を有効にしてください';quiet=now;return}
 if(!state&&audio?.state==='suspended')hint.textContent='初回は画面をクリックして音声を有効化'
 else if(!state&&hint.textContent.includes('初回'))hint.textContent='マウスを左右に振ってスタート'
 if(state===5&&now-stamp>1550)reset()
@@ -333,7 +362,49 @@ records.splice(mark,0,end);records.length=Math.min(10,records.length);rank()
 try{localStorage.apex100=JSON.stringify(records)}catch{hint.textContent+='（保存不可）'}
 ;[523,659,784,1046].forEach((f,i)=>sound(f,.55,.15,'triangle',(audio?.currentTime||0)+i*.1))
 }else{d+=move;if(now>start+30000){strike(now);return}v*=Math.exp(-drag*dt);last=now}}
-onmousemove=e=>{
+const panel=document.querySelector('aside'), padsEl=document.querySelector('#pads'), beginBtn=document.querySelector('#begin'), guideEl=document.querySelector('#guide'), scoreBtn=document.querySelector('#scores'), steps=[...padsEl.querySelectorAll('[data-step]')]
+function showRank(open){
+ panel.classList.toggle('open',open)
+ scoreBtn.textContent=open?'閉じる':'TOP 10'
+}
+scoreBtn.onclick=()=>showRank(!panel.classList.contains('open'))
+beginBtn.onclick=()=>{
+ if(state!==0&&state!==3)return
+ showRank(false)
+ unlock()
+ reset()
+ state=4
+ quiet=performance.now()
+ updatePads()
+}
+for(const btn of steps)btn.onpointerdown=e=>{
+ e.preventDefault()
+ const now=performance.now()
+ advance(now)
+ if(state===1||state===2)step(+btn.dataset.step,now)
+ updatePads()
+}
+let lastUI=''
+function updatePads(){
+ const key=[state,foot,end,enabled].join('/')
+ if(key===lastUI)return
+ lastUI=key
+ const idle=state===0||state===3
+ if(!idle)showRank(false)
+ scoreBtn.disabled=!idle
+ beginBtn.hidden=!idle
+ beginBtn.textContent=state===3?'もう一度走る':'スタート'
+ padsEl.classList.toggle('running',!idle)
+ for(const btn of steps){
+ btn.hidden=idle
+ btn.classList.toggle('next',state===2&&foot===-Number(btn.dataset.step))
+ }
+ guideEl.textContent=['GO! が出たら左右を交互にタップ','GO! が出るまで待とう','左右交互にタップ',(end/100).toFixed(2)+' 秒','位置について…','フライング！','時間切れ'][state]
+}
+onpointermove=e=>{
+if(e.pointerType!=='mouse')return
+if(e.sourceCapabilities?.firesTouchEvents||panel.classList.contains('open'))return
+
 let delta=px===null?0:e.clientX-px;px=e.clientX
 if(!delta||e.target===music||e.target===wipe)return
 let now=performance.now();advance(now)
@@ -345,13 +416,15 @@ if(Math.abs(acc)<23)return
 let s=Math.sign(acc);acc=0
 if(state===3){if(now-stamp<1800)return;reset()}
 if(!state){unlock();state=4;quiet=now;hint.textContent='マウスを止めて合図を待とう';return}
+step(s,now)}
+function step(s,now){
 if(state===1){foul(now);return}
 if(state===2&&s!==foot){foot=s;target+=Math.PI;if(target===Math.PI&&s===1)target+=Math.PI
 v=Math.min(12.25,v+2.36);sound(105,.085,.1,'sine',undefined,.34)}}
 let prev=performance.now(),count=0
 function frame(){
 let now=performance.now(),dt=(now-prev)/1000;prev=now;advance(now)
-wipe.disabled=!records.length||![0,3,4].includes(state)
+updatePads();wipe.disabled=!records.length||![0,3,4].includes(state)
 if(state===1&&now>=setAt)cue.textContent='Set'
 if(state===2)cue.textContent=now-start<570?'GO!':''
 if(state===3&&now-stamp>1800)hint.textContent=(end/100).toFixed(2)+' 秒　•　左右に振って再挑戦'
