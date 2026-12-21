@@ -15,7 +15,7 @@ footer,main{left:50%;transform:translateX(-50%);text-align:center;white-space:no
 footer{bottom:4%;padding:13px 24px;font-size:15px}
 main{top:28%;font:italic 1000 clamp(34px,5vw,82px) Arial;text-shadow:0 4px 14px #06173399}
 i{color:#deff43;margin:0 10px} @media(max-height:590px){aside{zoom:.75}button{top:23%}main{top:34%}footer{bottom:1%}}
-main.foul{color:#ff3030;text-shadow:0 3px 4px #160303;-webkit-text-stroke:1px #370000;background:#100810dc;padding:4px 24px;border-radius:10px}
+
 #wipe{position:static;width:100%;margin-top:10px;padding:7px 0;font-weight:bold;border-radius:6px;background:#23354a}#wipe:hover{color:#ffbbaa;border-color:#ff967a}#wipe:disabled{opacity:.55;cursor:default}
 #pads,#scores{display:none}
 @media(any-pointer:coarse),(max-width:760px){
@@ -78,10 +78,10 @@ body{min-height:100vh;min-height:100dvh}
  #pads #begin:last-child{justify-self:center}
  #scores,#music{font-size:clamp(10px,3vw,13px);padding:2px}
  #scores:disabled{visibility:hidden}
- aside.compact:not(.open){display:block;position:fixed;top:calc(var(--top) + 46px);right:var(--edge);width:clamp(64px,19vw,95px);box-sizing:border-box;padding:4px;max-height:none;overflow:visible;cursor:pointer;background:#081421df;zoom:1}
- aside.compact:not(.open)>:not(#list){display:none}
- aside.compact:not(.open) #list{margin:0;columns:auto;font:700 clamp(10px,2.7vw,13px)/1.4 monospace}
- aside.compact:not(.open) #list>div{padding:1px 0}
+
+
+
+
  aside.open{position:fixed;z-index:7}
  aside.open #list{display:grid;grid-template-columns:1fr;column-gap:18px}
  #scores{position:fixed}
@@ -89,7 +89,97 @@ body{min-height:100vh;min-height:100dvh}
 }
 @media(max-height:550px) and (min-width:425px){
  aside.open #list{grid-template-columns:1fr 1fr;grid-template-rows:repeat(5,auto);grid-auto-flow:column}
- aside.compact:not(.open) #list{font-size:11px}
+
+}
+
+#guide:empty,footer:empty{display:none}
+:is(#cue,#gunCue):not(:empty):not(.foul){
+ --accent:#deff43;--ink:#071426;
+ transform:translateX(-50%) skewX(-10deg);
+ text-transform:uppercase;letter-spacing:-.045em;
+ font:1000 min(8vw,10vh,86px)/1 Arial,sans-serif;
+ letter-spacing:-.045em;padding:.14em .46em .16em;
+ background:linear-gradient(110deg,#122945,#061222 72%);color:white;
+ border-bottom:.075em solid var(--accent);
+ box-shadow:0 .12em .28em #00193266,inset .11em 0 var(--accent);
+ text-shadow:0 .05em 0 #0006;pointer-events:none
+}
+:is(#cue,#gunCue):not(:empty):not(.foul)::before,:is(#cue,#gunCue):not(:empty):not(.foul)::after{
+ content:'';position:absolute;top:0;bottom:-.075em;width:.11em;background:var(--accent)
+}
+:is(#cue,#gunCue)::before{left:-.19em;box-shadow:-.18em 0 var(--accent)}
+:is(#cue,#gunCue)::after{right:-.19em;box-shadow:.18em 0 var(--accent)}
+#cue[data-title="On your marks"]:not(:empty):not(.foul){font-size:min(8.9vw,8.4vh,70px)}
+#cue[data-title="Set"]:not(:empty):not(.foul){--accent:#ffb32f;color:var(--accent)}
+:is(#cue,#gunCue)[data-title="GO!"]:not(:empty):not(.foul){font-size:min(16vw,13vh,108px);background:#deff43;color:#071426;text-shadow:none}
+#cue[data-title="NEW BEST!"]:not(:empty):not(.foul){--accent:#ffc444;background:linear-gradient(160deg,#fff3acbf,#ffb125ba 56%,#ffda63bf);color:#281600;text-shadow:0 .04em #fff6}
+
+footer{display:none}
+#guide{font-size:clamp(11px,3.45vw,14px);text-align:center;line-height:1.45}
+@media(min-width:761px) and (not (any-pointer:coarse)){
+ #pads{display:grid;position:absolute;bottom:4%;left:50%;transform:translateX(-50%);gap:10px;justify-items:center;z-index:2;pointer-events:none}
+ #guide{padding:9px 18px;background:#081421ed;border-radius:10px;color:white;white-space:nowrap}
+ #begin{position:static;pointer-events:auto;color:#081421;background:#deff43;width:320px;border-radius:16px;font:bold 22px Arial}
+ #begin:hover{background:#ecff90}
+ #begin:active{transform:translateY(2px)}
+}
+
+@media(min-width:761px) and (not (any-pointer:coarse)){
+ #scores{display:block;left:auto;right:3%;top:4%;width:104px;height:44px;color:#deff43;font-weight:bold;z-index:8}
+ #scores:disabled{visibility:hidden}
+ #list{columns:auto;line-height:1.55}
+ aside{display:none;top:calc(4% + 52px);max-height:calc(90vh - 84px);overflow:auto;z-index:7;zoom:1;width:155px}
+ aside.open{display:block}
+ aside>span{font-size:11px}
+}
+#cue[data-title="NEW BEST!"]:not(:empty):not(.foul){font-size:min(11.5vw,9.2vh,92px)}
+
+#cue.foul{
+ transform:translateX(-50%) skewX(-10deg);text-transform:uppercase;
+ font:1000 min(10vw,9vh,94px)/1 Arial,sans-serif;letter-spacing:-.045em;
+ padding:.16em .55em;color:white;text-shadow:0 .045em #811123;
+ background:linear-gradient(115deg,#ff452fb8,#b4052abf 75%,#830319ad);
+ border-block:.05em solid #ff947c;box-shadow:0 .1em 0 #65051c,0 .2em .45em #34000e70
+}
+#cue.foul::before,#cue.foul::after{
+ content:'';position:absolute;top:0;bottom:0;width:.37em;
+ background:repeating-linear-gradient(-55deg,#230818 0 .1em,#ff725c .1em .2em)
+}
+#cue.foul::before{left:0}#cue.foul::after{right:0}
+@media(prefers-reduced-motion:no-preference){
+ #cue.foul{animation:warning .31s ease-out}
+ @keyframes warning{0%{opacity:0;transform:translateX(-50%) skewX(-10deg) scale(1.23)}45%{opacity:1;translate:-6px}65%{translate:5px}85%{translate:-2px}100%{translate:0}}
+}
+#cue[data-title="FINISH"]:not(:empty):not(.foul){
+ font-size:min(15vw,11vh,114px);
+ color:#eaff50;letter-spacing:-.055em;padding:.1em .42em;
+ border-block:.045em solid #eaff50;background:linear-gradient(125deg,#1a3954b3,#041529b8 65%);
+ text-shadow:0 .045em #758526,0 .08em #02101e;box-shadow:0 .12em .34em #00132a99
+}
+#cue[data-title="FINISH"]:not(:empty):not(.foul)::before,
+#cue[data-title="FINISH"]:not(:empty):not(.foul)::after{
+ width:.48em;bottom:0;transform:skewX(-9deg);
+ background:linear-gradient(90deg,#eaff5055 0 15%,transparent 15% 30%,#eaff50aa 30% 51%,transparent 51% 66%,#eaff50 66%);
+ box-shadow:none
+}
+#cue[data-title="FINISH"]::before{left:-.66em}
+#cue[data-title="FINISH"]::after{right:-.66em;transform:skewX(-9deg) scaleX(-1)!important}
+#reaction{display:flex;justify-content:space-between;align-items:baseline;gap:4px;margin-top:6px;letter-spacing:0;font:600 11px Arial,sans-serif;white-space:nowrap}
+#reaction strong{color:#deff43;font:bold 14px monospace}
+#reaction.early strong{color:#ff846d}
+@media(any-pointer:coarse),(max-width:760px){
+ #reaction{font-size:10px;margin-top:4px}
+ #reaction strong{font-size:11px}
+ }
+#gunCue{opacity:0;will-change:opacity;pointer-events:none;z-index:2}
+#cue[data-title="NEW BEST!"],#cue[data-title="Set"],#cue.foul,#cue[data-title="FINISH"],#cue[data-title="On your marks"],#cue[data-title="GO!"],#gunCue{
+ position:fixed;top:0;bottom:0;height:fit-content;margin-block:auto;pointer-events:none
+}
+#cue[data-title="Set"]:not(:empty):not(.foul),#cue[data-title="On your marks"]:not(:empty):not(.foul){
+ background:linear-gradient(110deg,#122945aa,#061222b8);text-shadow:0 .04em .1em #001024
+}
+:is(#cue,#gunCue)[data-title="GO!"]:not(:empty):not(.foul){
+ background:linear-gradient(110deg,#ecff64c9,#d4fc32ad);text-shadow:0 .03em .04em #f5ffb899
 }
 </style>
 <div id="boot">ゲームのスクリプトを実行できません（A1）。JavaScriptの設定とコンテンツブロッカーをご確認ください。</div>
@@ -97,9 +187,9 @@ body{min-height:100vh;min-height:100dvh}
 <button id="scores" aria-controls="ranking" aria-expanded="false">TOP 10</button>
 <div id="pads"><div id="guide"></div><button id="begin">スタート</button></div>
 <header><em>///</em> 100M<small>APEX SPRINT</small></header>
-<section>TIME <span>SEC</span><canvas id="led" width="540" height="148"></canvas><span id="speed"></span><div id="meters"></div><div id="bar"><div id="fill"></div></div></section>
+<section>TIME <span>SEC</span><canvas id="led" width="540" height="148"></canvas><span id="speed"></span><div id="meters"></div><div id="bar"><div id="fill"></div></div><div id="reaction" hidden>Reaction Time <strong></strong></div></section>
 <aside id="ranking"><b>TOP 10</b><span>タイム（秒）</span><div id="list"></div><button id="wipe">記録をクリア</button></aside>
-<button id="music">♫　音楽 ON</button><main id="cue"></main><footer id="hint"></footer>
+<button id="music">♫　音楽 ON</button><main id="cue"></main><main id="gunCue" data-title="GO!" aria-hidden="true">GO!</main><footer id="hint"></footer>
 <script>(function(){
 var boot=document.getElementById('boot')
 boot.textContent='操作画面の初期化に失敗しました（A2）'
@@ -111,10 +201,10 @@ const saved=JSON.parse(localStorage.getItem('apex100'))
 if(Array.isArray(saved))records=saved.filter(n=>Number.isFinite(n)&&n>0).sort((a,b)=>a-b).slice(0,10)
 }catch(e){}
 const wipe=document.getElementById('wipe')
-wipe.onmouseenter=()=>{if(state===4)reset()}
+
 wipe.onclick=()=>{
- if(!records.length||![0,3,4].includes(state))return
- if(state===4)reset()
+ if(!records.length||![0,3].includes(state))return
+
  if(!confirm('TOP10の記録をすべて削除しますか？この操作は取り消せません。'))return
  try{localStorage.removeItem('apex100')}catch(e){alert('保存された記録を削除できませんでした。');return}
  records=[];mark=-1;rank()
@@ -145,23 +235,65 @@ function cheer(){
 }
 const clips={},calls=[]
 let ready=false,setAt=0,quiet=0
+const reaction=document.getElementById('reaction')
+let reactionMs=null
+// Map the audio output clock to the same monotonic clock used by input events.
+function audibleAt(when){
+ const ts=audio.getOutputTimestamp && audio.getOutputTimestamp()
+ const now=performance.now()
+ if(ts&&ts.contextTime>0&&ts.performanceTime>0&&Math.abs(now-ts.performanceTime)<500){
+  const estimated=ts.performanceTime+1000*(when-ts.contextTime)
+  if(estimated>now)return estimated
+ }
+ return now+1000*(when-audio.currentTime+(audio.outputLatency||0)+(audio.baseLatency||0))
+}
+function firstMove(event,now){
+ if(reactionMs!==null)return true
+ const stampMs=event.timeStamp>1e12?event.timeStamp-performance.timeOrigin:event.timeStamp
+ const at=stampMs>0&&stampMs<=now+1?stampMs:now
+ const elapsed=at-start
+ if(elapsed<100){
+  foul(now)
+  if(elapsed>=0)showReaction(elapsed,true)
+  return false
+ }
+ showReaction(elapsed,false)
+ return true
+}
+function showReaction(ms,early){
+ reactionMs=ms
+ reaction.hidden=false
+ reaction.classList.toggle('early',early)
+ reaction.querySelector('strong').textContent=(Math.floor(ms)/1000).toFixed(3)+' s'
+}
+const go=document.getElementById('gunCue')
+let goAnimation=null
+function scheduleGo(){
+ if(!go.animate||!document.timeline||document.timeline.currentTime==null)return
+ // DocumentTimeline and event.timeStamp share the performance time origin.
+ goAnimation=go.animate([{opacity:1},{opacity:1}],{duration:570})
+ goAnimation.startTime=start
+}
 function lineUp(now){
  state=1;acc=0;calls.length=0
  let delay=1.35+Math.random()*.65
  setAt=now+1900;start=setAt+1000*delay
  cue.textContent='On your marks'
  hint.textContent='ピストルが鳴るまでマウスを止めてください'
- if((audio||{}).state==='running'){
+ if(enabled&&(audio||{}).state==='running'){
  let origin=audio.currentTime+.03
+ const shotTime=origin+1.87+delay
+ if(clips.shot)start=audibleAt(shotTime)
  for(let [key,offset] of [['On',0],['Set',1.87],['shot',1.87+delay]]){
  if(!clips[key])continue
- let src=audio.createBufferSource();src.buffer=clips[key];src.connect(audio.destination);src.start(origin+offset);calls.push(src)
+ let src=audio.createBufferSource();src.buffer=clips[key];src.connect(audio.destination);src.start(key==='shot'?shotTime:origin+offset);calls.push(src)
  }
  }
+ scheduleGo()
 }
 function foul(now){
  calls.forEach(src=>src.stop())
- reset();state=5;stamp=now;cue.className='foul';cue.textContent='False start'
+ reset();state=5;stamp=now;cue.className='foul';cue.textContent='False Start'
  hint.textContent='スタートからやり直します'
  sound(145,.48,.12,'sawtooth',undefined,.6)
 }
@@ -170,9 +302,9 @@ addEventListener("pointerdown",e=>{if(e.target!==music)unlock()})
 if(audio)audio.onstatechange=()=>{if(audio.state==='running'&&state===4){quiet=performance.now();hint.textContent='マウスを止めて合図を待とう'}}
 
 music.onclick=()=>{
- enabled=(audio||{}).state==='running'?!enabled:true
+ enabled=!enabled
  if(enabled)unlock()
- else playing&&playing.stop()
+ else {if(playing)playing.stop();calls.splice(0).forEach(src=>src.stop())}
 }
 setInterval(()=>{
 music.textContent='♫　音楽 '+(!enabled?'OFF':(audio||{}).state==='running'?'ON':'ON')
@@ -186,24 +318,23 @@ sound(8200,.034,k%2?.012:.025,'square',next,.5)
 sound(f*(k%4===3?2:1),.133,.074,'sawtooth',next)
 if(k%2===0)sound(f*[8,12,16,12,8,16,18,12][k/2%8],.2,.045,'triangle',next)
 next+=60/168/4}},32)
-function reset(){cue.className='';
+function reset(){if(goAnimation)goAnimation.cancel();goAnimation=null;cue.className='';reactionMs=null;reaction.hidden=true;
 state=0;d=v=foot=phase=target=end=acc=mark=0;mark=-1;rank();cue.textContent=''
-hint.innerHTML='<i>◀</i> マウスを左右に振ってスタート <i>▶</i>'}
+hint.textContent=''}
 reset()
 function strike(now){
  state=6;stamp=now;v=0;cue.textContent='';hint.textContent='30秒経過　スタートに戻ります'
- if((audio||{}).state==='running'&&clips.shot){
+ if(enabled&&(audio||{}).state==='running'&&clips.shot){
  let src=audio.createBufferSource(),filter=audio.createBiquadFilter()
  src.buffer=clips.shot;src.playbackRate.value=.54;filter.frequency.value=1100
- src.connect(filter).connect(audio.destination);src.start()
+ src.connect(filter).connect(audio.destination);src.start();calls.push(src)
  }
 }
+let finishSpeed=0,finishPhase=0
+const coastMs=1600
 function advance(now){
 if(state===6&&now-stamp>=1000)reset()
 
-if(state===4&&audio&&audio.state!=='running'&&getComputedStyle(padsEl).display==='none'){hint.textContent='初回のみ画面をクリックして音声を有効にしてください';quiet=now;return}
-if(!state&&(audio||{}).state==='suspended')hint.textContent='初回は画面をクリックして音声を有効化'
-else if(!state&&hint.textContent.includes('初回'))hint.textContent='マウスを左右に振ってスタート'
 if(state===5&&now-stamp>1550)reset()
 if(state===4&&now-quiet>=450&&(!audio||ready||now-quiet>1200))lineUp(now)
 if(state===1&&now>=start){state=2;last=start;beat=0;next=0;hint.innerHTML='<i>◀ 左足</i> 左右交互に振って加速 <i>右足 ▶</i>'}
@@ -211,7 +342,9 @@ if(state!==2)return
 let dt=Math.max(0,(Math.min(now,start+30000)-last)/1000),drag=.89,move=v*(1-Math.exp(-drag*dt))/drag
 if(d+move>=100){
 end=Math.round((last-start-Math.log(1-(100-d)*drag/v)*1000/drag)/10)
-d=100;state=3;stamp=now;v=0;cue.textContent='FINISH';hint.textContent='記録　'+(end/100).toFixed(2)+' 秒'
+finishSpeed=Math.max(0,v-.89*(100-d))
+finishPhase=phase
+d=100;state=3;stamp=now;v=0;cue.textContent='FINISH';hint.textContent=''
 if(!records.length||end<records[0]){cue.textContent="NEW BEST!";if(crowdClip)cheer()}
 mark=records.findIndex(t=>t>=end);if(mark<0)mark=records.length
 records.splice(mark,0,end);records.length=Math.min(10,records.length);rank()
@@ -239,11 +372,11 @@ function press(el,fn){
  else el.addEventListener('touchstart',down,{passive:false})
  el.addEventListener('click',()=>{if(performance.now()-lastPress>700)fn()})
 }
-press(beginBtn,()=>{
+beginBtn.addEventListener('click',event=>{
  if(state!==0&&state!==3)return
  showRank(false)
  unlock()
- reset()
+ reset();px=event.detail?event.clientX:null
  state=4
  quiet=performance.now()
  updatePads()
@@ -266,6 +399,7 @@ document.addEventListener('touchmove',e=>{
  advance(now)
  if(state===4){anchor=x;return}
  if(state!==1&&state!==2)return
+ if(x!==anchor&&!firstMove(e,now))return
  if((x-anchor)*dir>0){anchor=x;return}
  if(Math.abs(x-anchor)<Math.min(28,Math.max(16,innerWidth*.05)))return
  dir=Math.sign(x-anchor);anchor=x
@@ -289,9 +423,9 @@ function updatePads(){
  beginBtn.hidden=!idle
  beginBtn.textContent=state===3?'もう一度走る':'スタート'
  padsEl.classList.toggle('running',!idle)
- panel.classList.toggle('compact',idle)
+
  if(idle)finger=null
- guideEl.textContent=['GO! で指を左右にスライド','GO! が出るまで待とう','◀　指を左右に往復　▶',(end/100).toFixed(2)+' 秒','位置について…','フライング！','時間切れ'][state]
+ guideEl.textContent=['GO！で左右スライド（スワイプ）','','◀　左右スライド（スワイプ）　▶','','','','時間切れ'][state]
 }
 window.onpointermove=e=>{
 if(e.pointerType!=='mouse'||e.target.closest('button,aside'))return
@@ -300,14 +434,13 @@ if((e.sourceCapabilities||{}).firesTouchEvents||panel.classList.contains('open')
 let delta=px===null?0:e.clientX-px;px=e.clientX
 if(!delta||e.target===music||e.target===wipe)return
 let now=performance.now();advance(now)
-if(state===5||state===6)return
-if(state===4){quiet=now;return}
+if(state!==1&&state!==2)return
+const motions=e.getCoalescedEvents?e.getCoalescedEvents():[]
+if(!firstMove(motions.find(m=>m.clientX!==px-delta)||e,now))return
 if(delta*acc<0)acc=0
 acc+=delta
 if(Math.abs(acc)<23)return
 let s=Math.sign(acc);acc=0
-if(state===3){if(now-stamp<1800)return;reset()}
-if(!state){unlock();state=4;quiet=now;hint.textContent='マウスを止めて合図を待とう';return}
 step(s,now)}
 function step(s,now){
 if(state===1){foul(now);return}
@@ -317,25 +450,41 @@ let prev=performance.now(),count=0,painted=false
 addEventListener("resize",()=>painted=false)
 function frame(){
 let now=performance.now(),dt=(now-prev)/1000;prev=now;advance(now)
-updatePads();wipe.disabled=!records.length||![0,3,4].includes(state)
+updatePads();wipe.disabled=!records.length||![0,3].includes(state)
 if(state===1&&now>=setAt)cue.textContent='Set'
-if(state===2)cue.textContent=now-start<570?'GO!':''
-if(state===3&&now-stamp>1800)hint.textContent=(end/100).toFixed(2)+' 秒　•　左右に振って再挑戦'
+if(state===2)cue.textContent=!goAnimation&&now-start<570?'GO!':''
+
+cue.hidden=state===3&&now-stamp<580
+const title=cue.hidden?'':cue.textContent
+if(title!==cue.dataset.title){
+ cue.dataset.title=title
+ if(title&&title!=='GO!'&&!cue.classList.contains('foul')&&cue.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  if(title==='FINISH'){
+   cue.animate([{opacity:0,transform:'translateX(-50%) skewX(-10deg) scale(.45)'},{opacity:1,transform:'translateX(-50%) skewX(-10deg) scale(1.08)',offset:.66},{transform:'translateX(-50%) skewX(-10deg)'}],{duration:340,easing:'ease-out'})
+  }else cue.animate([{opacity:0,transform:'translateX(-68%) skewX(-14deg) scale(.8)'},{opacity:1,transform:'translateX(-48%) skewX(-10deg) scale(1.06)',offset:.68},{transform:'translateX(-50%) skewX(-10deg)'}],{duration:235,easing:'ease-out'})
+ }
+}
 display(state===6?3000:state===3?end:state===2?Math.floor((now-start)/10):0)
-meters.textContent=d.toFixed(1)+' M';speed.textContent=(v*3.6).toFixed(1)+' KM/H';fill.style.width=d+'%'
-phase+=(target-phase)*(1-Math.exp(-dt*16))
+// Keep the official time and distance fixed while the runner slows down.
+const t=state===3?Math.min(1,Math.max(0,(now-stamp)/coastMs)):0
+const progress=t*(2-t)
+const runDistance=state===3?100+finishSpeed*coastMs/2000*progress:d
+const runSpeed=state===3?finishSpeed*(1-t):v
+meters.textContent=d.toFixed(1)+' M';speed.textContent=(runSpeed*3.6).toFixed(1)+' KM/H';fill.style.width=d+'%'
+if(state===3)phase=finishPhase+5*Math.PI*t*(1.45-.45*t)
+else phase+=(target-phase)*(1-Math.exp(-dt*16))
 
 requestAnimationFrame(frame)
 if(window.drawRace){
- try{window.drawRace(now,state,d,v,phase,setAt,stamp);light.hidden=true;return}
+ try{window.drawRace(now,state,runDistance,runSpeed,phase,setAt,stamp,t);light.hidden=true;return}
  catch(err){console.warn(err);window.drawRace=null;document.querySelectorAll('body>canvas:not(#light)').forEach(c=>c.hidden=true)}
 }
 if(document.readyState==='loading')return
 light.hidden=false
-drawLight()
+drawLight(runDistance,t)
 }
 const light=document.getElementById('light')
-function drawLight(){
+function drawLight(d,t){
  const w=innerWidth,h=innerHeight
  if(light.width!==w||light.height!==h){light.width=w;light.height=h}
  const g=light.getContext('2d')
@@ -348,7 +497,7 @@ function drawLight(){
  for(let i=0;i<=100;i+=5)if(i>d-2){let y=h*(.36+1.6/(i-d+4));line(0,y,w,y,'white',i===100?9:1)}
  g.save();g.translate(w/2,h*.56);g.scale(h/600,h/600);g.lineCap='round'
  for(let s of [-1,1]){
- let b=s*Math.sin(phase)
+ let b=s*Math.sin(phase)*(1-t)
  line(s*12,0,s*18,42+b*13,'#15263c',24)
  line(s*18,42+b*13,s*20,80+b*23,'#804433',15)
  line(s*20,80+b*23,s*21,87+b*23,'#deff43',16)
@@ -409,7 +558,7 @@ function simpleTrack(){
 }
 document.body.append(R.domElement)
 onresize=()=>{C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix();R.setPixelRatio(Math.min(devicePixelRatio,navigator.maxTouchPoints ? 0.9:1.5));R.setSize(innerWidth,innerHeight)};onresize()
-S.fog=new T.FogExp2(0xcfe8ff,.009)
+S.fog=new T.FogExp2(0xcfe8ff,.011)
 S.add(new T.HemisphereLight(0xfffaff,0xffd1bc,1.65))
 let sun=new T.DirectionalLight(0xfff4de,2.15);S.add(sun,sun.target)
 R.shadowMap.enabled=!navigator.maxTouchPoints;sun.castShadow=true;sun.shadow.mapSize.set(1024,1024)
@@ -423,30 +572,31 @@ function box(p,c,...a){return shape(p,cube,c,...a)}
 function oval(p,c,...a){return shape(p,ball,c,...a)}
 function tex(w,h,draw,u=1,v=1){let a=document.createElement('canvas');a.width=w;a.height=h;draw(a.getContext('2d'));let t=new T.CanvasTexture(a);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(u,v);t.anisotropy=8;return t}
 function label(s,b,f){return tex(512,256,g=>{g.fillStyle=b;g.fillRect(0,0,512,256);g.fillStyle=f;g.textAlign='center';g.font='italic 1000 185px Arial';g.fillText(s,256,196,480)})}
-let rubber=tex(512,512,g=>{for(let j=0;j<262144;j++){let n=Math.random()*50;g.fillStyle='rgb('+(144+n)+','+(34+n)+','+(22+n)+')';g.fillRect(j%512,j>>9,1,1)}},5,70)
-box(S,rubber,0,-.05,-60,10,.1,150).receiveShadow=true
-box(S,0x429849,0,-.14,-60,90,.15,160)
+let rubber=tex(512,512,g=>{for(let j=0;j<262144;j++){let n=Math.random()*50;g.fillStyle='rgb('+(144+n)+','+(34+n)+','+(22+n)+')';g.fillRect(j%512,j>>9,1,1)}},5,210)
+box(S,rubber,0,-.05,-195,10,.1,450).receiveShadow=true
+box(S,0x429849,0,-.14,-195,90,.15,450)
 for(let i=-4;i<=3;i++){
 let x=i*1.22+.61
-box(S,white,x,.002,-60,.046,.005,150)
+box(S,white,x,.002,-195,.046,.005,450)
 if(i<3)for(let z of [1.55,-101]){let o=shape(S,new T.PlaneGeometry,label(String(i+5),'#ad3727','white'),x+.61,.009,z,.77,1,1);o.rotation.x=-Math.PI/2}
 }
 for(let z of [0,-100])box(S,white,0,.005,z,10,.01,.09)
-let crowd=tex(1024,512,g=>{g.fillStyle='#253550';g.fillRect(0,0,1024,512);for(let y=0;y<512;y+=16)for(let x=0;x<1024;x+=12){let a=x+Math.random()*4;g.fillStyle=['#eee','#305092','#d34431','#efbc54','#263654','#86b9dd'][Math.floor(Math.random()*6)];g.fillRect(a,y+5,10,10);g.fillStyle='#cd9979';g.fillRect(a+2,y,6,6)}},5,1)
+let crowd=tex(1024,512,g=>{g.fillStyle='#253550';g.fillRect(0,0,1024,512);for(let y=0;y<512;y+=16)for(let x=0;x<1024;x+=12){let a=x+Math.random()*4;g.fillStyle=['#eee','#305092','#d34431','#efbc54','#263654','#86b9dd'][Math.floor(Math.random()*6)];g.fillRect(a,y+5,10,10);g.fillStyle='#cd9979';g.fillRect(a+2,y,6,6)}},13,1)
 for(let s of [-1,1]){
-box(S,crowd,s*18,4,-60,.2,16,180).rotation.z=-s*.85
-box(S,navy,s*17,11,-60,12,.36,180)
-box(S,white,s*11,11,-60,.18,.45,180)
-box(S,navy,s*7,.56,-60,.2,1.2,150)
-for(let j=0;j<=120;j+=10){
+box(S,crowd,s*18,4,-195,.2,16,450).rotation.z=-s*.85
+box(S,navy,s*17,11,-195,12,.36,450)
+box(S,white,s*11,11,-195,.18,.45,450)
+box(S,navy,s*7,.56,-195,.2,1.2,450)
+for(let j=0;j<360;j+=10){
 box(S,white,s*12,5,-j,.16,12,.16)
 box(S,j%20?blue:lime,s*6.85,.6,-j,.12,.85,9.9)
+if(j>100)continue
 box(S,label(j+'m','#101e38','#fff'),s*5.55,.4,-j,1.18,.75,.24)
 box(S,white,s*5,.02,-j,1,.04,.08)
 }
 box(S,white,s*4.65,1.6,-100,.09,3.2,.09)
 }
-box(S,crowd,0,5,-135,78,14,1)
+
 box(S,label('FINISH','#101e38','#deff43'),0,3.35,-100,9.4,.72,.12)
 let hips=group(S,0,0,0),body=group(hips,0,0,0),legs=[]
 const gold=0xffbd04,kit=0x101b30,steel=0xaab8c4
@@ -589,15 +739,20 @@ function flash(now,state,stamp){
  ctx.beginPath();ctx.ellipse(x,y,14*u,16*u,0,0,Math.PI*2);ctx.fillStyle="#efffff";ctx.fill();ctx.shadowBlur=0
  line([[x-10*u,y+3*u],[x,y-3*u],[x+10*u,y+3*u]],1.3,"#93bfd4")
  line([[x,y-3*u],[x,y-13*u]],1.3,"#93bfd4")
- ctx.globalAlpha=1;ctx.textAlign='center';ctx.fillStyle='#ff3030';ctx.font='italic 900 '+46*u+'px Arial';ctx.strokeStyle='#210310';ctx.lineWidth=6*u;ctx.strokeText('TIME UP',innerWidth/2,innerHeight*.82);ctx.fillText('TIME UP',innerWidth/2,innerHeight*.82)
+ ctx.globalAlpha=1;ctx.textAlign='center';ctx.fillStyle='#ff3030';ctx.font='italic 900 '+Math.min(54*u,innerWidth*.205)+'px Arial';ctx.strokeStyle='#210310';ctx.lineWidth=6*u;ctx.strokeText('TIME UP',innerWidth/2,innerHeight*.82);ctx.fillText('TIME UP',innerWidth/2,innerHeight*.82)
 }
 
-window.drawRace=function(now,state,d,v,phase,setAt,stamp){
+window.drawRace=function(now,state,d,v,phase,setAt,stamp,t){
+const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
+const lean=smooth((d-97.3)/2.7)*(1-smooth(t/.30))
+const side=smooth((d-90)/10)*(1-.65*smooth(t))
+const settle=smooth((t-.64)/.36)
+
 let a=Math.min(1,d/3),p=Math.cos(phase)*Math.min(1,v/3),mix=(x,y)=>x+(y-x)*a
 let h=.69+.22*(state===1?Math.max(0,Math.min(1,(now-setAt)/430)):state===2?1:0)
-hips.position.set(0,mix(h,1.036-.065*Math.sin(phase)**2),.60*(1-a)-d)
-body.rotation.x=mix(-1.40+(h-.69)*-2.15,-.175);body.rotation.y=.15*p*a
-head.rotation.x=mix(.38+(h-.69)*1.25,.16)
+hips.position.set(0,mix(h,1.036-.065*Math.sin(phase)**2*(1-settle)-.05*lean+.009*settle),.60*(1-a)-d+.42*lean)
+body.rotation.x=mix(-1.40+(h-.69)*-2.15,-.175-.68*lean+.15*settle);body.rotation.y=.15*p*a
+head.rotation.x=mix(.38+(h-.69)*1.25,.16+.35*lean-.14*settle)
 for(let {s,thigh,shin,arm,fore,shoe,ankle,r,hand} of legs){
 let b=p*s,y=h-ankle.y,z=.6-ankle.z
 let k=Math.acos((y*y+z*z-.485**2-.47**2)/(2*.485*.47))
@@ -605,7 +760,16 @@ thigh.rotation.x=mix(Math.atan2(z,y)+Math.atan2(.47*Math.sin(k),.485+.47*Math.co
 shin.rotation.x=mix(-k,-.74-.85*Math.max(0,-s*Math.sin(phase)))
 shoe.rotation.x=mix(r,-.32+.48*b)-thigh.rotation.x-shin.rotation.x
 arm.rotation.z=s*.09*a
-arm.rotation.x=mix(1.49+(h-.69)*2.15,-.47-1.02*b);fore.rotation.x=mix(.04,1.37+.21*b)
+arm.rotation.x=mix(1.49+(h-.69)*2.15,-.47-1.02*b+.42*Math.max(0,-b));fore.rotation.x=mix(.04,1.37+.12*b)
+if(lean||settle){
+ const blend=(from,to,w)=>from+(to-from)*w
+ arm.rotation.x=blend(blend(arm.rotation.x,-.77+.14*b,lean),-.09,settle)
+ arm.rotation.z+=s*.46*lean
+ fore.rotation.x=blend(blend(fore.rotation.x,.37,lean),.18,settle)
+ thigh.rotation.x=blend(thigh.rotation.x,.09+s*.09,settle)
+ shin.rotation.x=blend(shin.rotation.x,-.18,settle)
+ shoe.rotation.x=blend(shoe.rotation.x,.09-s*.09,settle)
+}
 hand.rotation.x=mix(-.13,.12)
 hand.rotation.y=mix(0,s*1.2)
 fore.scale.y=1
@@ -616,7 +780,8 @@ if(a<1){
 }
 hand.parent.scale.y=1/fore.scale.y
 }
-C.position.set((1-a)*1.32,mix(1.26,1.78)+.025*Math.sin(2*phase)*a,mix(2.52,3.86)-d)
+const angle=side*1.18
+C.position.set((1-a)*1.32+3.86*Math.sin(angle),mix(1.26,1.78)+.025*Math.sin(2*phase)*a*(1-settle)-.49*side,mix(2.52,3.86*Math.cos(angle))-d)
 C.lookAt(0,mix(.545,1.02),.58*(1-a)-d)
 sun.position.set(5,8,-d-4);sun.target.position.z=-d
 hips.visible=true;if(!painted||state!==0){R.render(S,C);painted=state===0}flash(now,state,stamp);}
