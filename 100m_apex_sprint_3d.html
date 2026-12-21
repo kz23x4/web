@@ -236,7 +236,7 @@ function cheer(){
 const clips={},calls=[]
 let ready=false,setAt=0,quiet=0
 const reaction=document.getElementById('reaction')
-let reactionMs=null
+let reactionMs=null,shotAt=null,signalAt=null
 // Map the audio output clock to the same monotonic clock used by input events.
 function audibleAt(when){
  const ts=audio.getOutputTimestamp && audio.getOutputTimestamp()
@@ -251,7 +251,9 @@ function firstMove(event,now){
  if(reactionMs!==null)return true
  const stampMs=event.timeStamp>1e12?event.timeStamp-performance.timeOrigin:event.timeStamp
  const at=stampMs>0&&stampMs<=now+1?stampMs:now
- const elapsed=at-start
+ // A queued input may have occurred before the first visible GO frame.
+ if(signalAt===null){foul(now);return false}
+ const elapsed=at-signalAt
  if(elapsed<100){
   foul(now)
   if(elapsed>=0)showReaction(elapsed,true)
@@ -274,22 +276,33 @@ function scheduleGo(){
  goAnimation=go.animate([{opacity:1},{opacity:1}],{duration:570})
  goAnimation.startTime=start
 }
+function queueShot(){
+ if(!enabled||!clips.shot||!audio||audio.state!=='running'||shotAt!==null)return
+ const remaining=start-performance.now()
+ if(remaining<=0)return
+ const sound=audio.createBufferSource()
+ sound.buffer=clips.shot
+ sound.connect(audio.destination)
+ shotAt=audio.currentTime+remaining/1000
+ sound.start(shotAt)
+ calls.push(sound)
+ start=audibleAt(shotAt)
+ scheduleGo()
+}
 function lineUp(now){
- state=1;acc=0;calls.length=0
+ state=1;acc=0;calls.length=0;shotAt=signalAt=null
  let delay=1.35+Math.random()*.65
  setAt=now+1900;start=setAt+1000*delay
  cue.textContent='On your marks'
  hint.textContent='ピストルが鳴るまでマウスを止めてください'
  if(enabled&&(audio||{}).state==='running'){
  let origin=audio.currentTime+.03
- const shotTime=origin+1.87+delay
- if(clips.shot)start=audibleAt(shotTime)
- for(let [key,offset] of [['On',0],['Set',1.87],['shot',1.87+delay]]){
+ for(let [key,offset] of [['On',0],['Set',1.87]]){
  if(!clips[key])continue
- let src=audio.createBufferSource();src.buffer=clips[key];src.connect(audio.destination);src.start(key==='shot'?shotTime:origin+offset);calls.push(src)
+ let src=audio.createBufferSource();src.buffer=clips[key];src.connect(audio.destination);src.start(origin+offset);calls.push(src)
  }
  }
- scheduleGo()
+ queueShot()
 }
 function foul(now){
  calls.forEach(src=>src.stop())
@@ -303,8 +316,18 @@ if(audio)audio.onstatechange=()=>{if(audio.state==='running'&&state===4){quiet=p
 
 music.onclick=()=>{
  enabled=!enabled
- if(enabled)unlock()
- else {if(playing)playing.stop();calls.splice(0).forEach(src=>src.stop())}
+ if(enabled){
+  unlock()
+  if(state===1)queueShot()
+ }else{
+  if(playing)playing.stop()
+  calls.splice(0).forEach(src=>src.stop())
+  if(state===1&&performance.now()<start){
+   if(goAnimation)goAnimation.cancel()
+   goAnimation=null
+   shotAt=null
+  }
+ }
 }
 setInterval(()=>{
 music.textContent='♫　音楽 '+(!enabled?'OFF':(audio||{}).state==='running'?'ON':'ON')
@@ -332,12 +355,23 @@ function strike(now){
 }
 let finishSpeed=0,finishPhase=0
 const coastMs=1600
-function advance(now){
+function advance(now,renderFrame=false){
 if(state===6&&now-stamp>=1000)reset()
 
 if(state===5&&now-stamp>1550)reset()
 if(state===4&&now-quiet>=450&&(!audio||ready||now-quiet>1200))lineUp(now)
-if(state===1&&now>=start){state=2;last=start;beat=0;next=0;hint.innerHTML='<i>◀ 左足</i> 左右交互に振って加速 <i>右足 ▶</i>'}
+if(state===1&&enabled&&shotAt===null&&now<start)queueShot()
+if(state===1&&now>=start){
+ if(shotAt===null||audio.state!=='running'){
+  // Silent races start only in the frame that actually sets GO, never in a pointer handler.
+  if(!renderFrame)return
+  if(goAnimation)goAnimation.cancel()
+  goAnimation=null
+  cue.textContent='GO!'
+  start=now
+ }
+ signalAt=start
+ state=2;last=start;beat=0;next=0;hint.innerHTML='<i>◀ 左足</i> 左右交互に振って加速 <i>右足 ▶</i>'}
 if(state!==2)return
 let dt=Math.max(0,(Math.min(now,start+30000)-last)/1000),drag=.89,move=v*(1-Math.exp(-drag*dt))/drag
 if(d+move>=100){
@@ -449,7 +483,7 @@ v=Math.min(12.25,v+2.36);sound(105,.085,.1,'sine',undefined,.34)}}
 let prev=performance.now(),count=0,painted=false
 addEventListener("resize",()=>painted=false)
 function frame(){
-let now=performance.now(),dt=(now-prev)/1000;prev=now;advance(now)
+let now=performance.now(),dt=(now-prev)/1000;prev=now;advance(now,true)
 updatePads();wipe.disabled=!records.length||![0,3].includes(state)
 if(state===1&&now>=setAt)cue.textContent='Set'
 if(state===2)cue.textContent=!goAnimation&&now-start<570?'GO!':''
