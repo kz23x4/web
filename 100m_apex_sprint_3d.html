@@ -2,7 +2,7 @@
 <style>
 body{margin:0;overflow:hidden;color:white;font:bold 14px Arial,sans-serif;user-select:none;background:linear-gradient(#2588cf,#daf5ff 34%,#fff)}
 body>canvas:not([hidden]){display:block}body>canvas[hidden]{display:none!important}section,aside,header,footer,button,main{position:absolute}
-header{top:4%;left:3%;font:italic 1000 clamp(23px,3vw,50px)/1 Arial;letter-spacing:-2px;text-shadow:0 2px 10px #00346666}
+header{top:calc(4% + 60px);left:3%;font:italic 1000 clamp(23px,3vw,50px)/1 Arial;letter-spacing:-2px;text-shadow:0 2px 10px #00346666}
 em{color:#deff43}small{display:block;font:bold 11px Arial;letter-spacing:3px;margin-top:8px}
 section,aside,button,footer{background:#081421ed;border:1px solid #ffffff42;border-radius:10px;box-shadow:0 6px 22px #03132333}
 section{top:3%;left:50%;transform:translateX(-50%);padding:9px 15px;font: bold 11px Arial;letter-spacing:2px}
@@ -125,7 +125,9 @@ footer{display:none}
 }
 
 @media(min-width:761px) and (not (any-pointer:coarse)){
- #scores{display:block;left:auto;right:3%;top:4%;width:104px;height:44px;color:#deff43;font-weight:bold;z-index:8}
+ #music,#scores{display:block;top:4%;width:104px;height:44px;padding:4px;font:bold 13px Arial;z-index:8}
+ #music{left:3%}
+ #scores{left:auto;right:3%;color:#deff43}
  #scores:disabled{visibility:hidden}
  #list{columns:auto;line-height:1.55}
  aside{display:none;top:calc(4% + 52px);max-height:calc(90vh - 84px);overflow:auto;z-index:7;zoom:1;width:155px}
@@ -181,6 +183,14 @@ footer{display:none}
 :is(#cue,#gunCue)[data-title="GO!"]:not(:empty):not(.foul){
  background:linear-gradient(110deg,#ecff64c9,#d4fc32ad);text-shadow:0 .03em .04em #f5ffb899
 }
+section,#music,#scores,#ranking{
+ background:rgba(5,18,34,.59);text-shadow:0 1px 3px #000;
+ -webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)
+}
+section{background:rgba(5,18,34,.66)}
+#led{background:rgba(0,4,10,.29)}
+#ranking{background:rgba(5,18,34,.67)}
+#wipe{background:rgba(54,79,108,.55)}
 </style>
 <div id="boot">ゲームのスクリプトを実行できません（A1）。JavaScriptの設定とコンテンツブロッカーをご確認ください。</div>
 <canvas hidden id="light"></canvas>
@@ -268,13 +278,14 @@ function showReaction(ms,early){
  reaction.classList.toggle('early',early)
  reaction.querySelector('strong').textContent=(Math.floor(ms)/1000).toFixed(3)+' s'
 }
-const go=document.getElementById('gunCue')
-let goAnimation=null
-function scheduleGo(){
- if(!go.animate||!document.timeline||document.timeline.currentTime==null)return
- // DocumentTimeline and event.timeStamp share the performance time origin.
- goAnimation=go.animate([{opacity:1},{opacity:1}],{duration:570})
- goAnimation.startTime=start
+// Visual cues follow the race countdown independently of device audio latency.
+let goDue=0,goShown=null
+function displaySignal(now){
+ if(state!==1&&state!==2)return
+ if(now>=goDue){
+  if(goShown===null)goShown=now
+  cue.textContent=now-goShown<570?'GO!':''
+ }else if(now>=setAt)cue.textContent='Set'
 }
 function queueShot(){
  if(!enabled||!clips.shot||!audio||audio.state!=='running'||shotAt!==null)return
@@ -287,12 +298,12 @@ function queueShot(){
  sound.start(shotAt)
  calls.push(sound)
  start=audibleAt(shotAt)
- scheduleGo()
+
 }
 function lineUp(now){
  state=1;acc=0;calls.length=0;shotAt=signalAt=null
  let delay=1.35+Math.random()*.65
- setAt=now+1900;start=setAt+1000*delay
+ setAt=now+1900;goDue=setAt+1000*delay;goShown=null;start=goDue
  cue.textContent='On your marks'
  hint.textContent='ピストルが鳴るまでマウスを止めてください'
  if(enabled&&(audio||{}).state==='running'){
@@ -323,8 +334,7 @@ music.onclick=()=>{
   if(playing)playing.stop()
   calls.splice(0).forEach(src=>src.stop())
   if(state===1&&performance.now()<start){
-   if(goAnimation)goAnimation.cancel()
-   goAnimation=null
+   start=goDue
    shotAt=null
   }
  }
@@ -341,7 +351,7 @@ sound(8200,.034,k%2?.012:.025,'square',next,.5)
 sound(f*(k%4===3?2:1),.133,.074,'sawtooth',next)
 if(k%2===0)sound(f*[8,12,16,12,8,16,18,12][k/2%8],.2,.045,'triangle',next)
 next+=60/168/4}},32)
-function reset(){if(goAnimation)goAnimation.cancel();goAnimation=null;cue.className='';reactionMs=null;reaction.hidden=true;
+function reset(){cue.className='';reactionMs=null;reaction.hidden=true;
 state=0;d=v=foot=phase=target=end=acc=mark=0;mark=-1;rank();cue.textContent=''
 hint.textContent=''}
 reset()
@@ -365,10 +375,8 @@ if(state===1&&now>=start){
  if(shotAt===null||audio.state!=='running'){
   // Silent races start only in the frame that actually sets GO, never in a pointer handler.
   if(!renderFrame)return
-  if(goAnimation)goAnimation.cancel()
-  goAnimation=null
-  cue.textContent='GO!'
-  start=now
+  displaySignal(now)
+  start=goShown
  }
  signalAt=start
  state=2;last=start;beat=0;next=0;hint.innerHTML='<i>◀ 左足</i> 左右交互に振って加速 <i>右足 ▶</i>'}
@@ -485,8 +493,7 @@ addEventListener("resize",()=>painted=false)
 function frame(){
 let now=performance.now(),dt=(now-prev)/1000;prev=now;advance(now,true)
 updatePads();wipe.disabled=!records.length||![0,3].includes(state)
-if(state===1&&now>=setAt)cue.textContent='Set'
-if(state===2)cue.textContent=!goAnimation&&now-start<570?'GO!':''
+displaySignal(now)
 
 cue.hidden=state===3&&now-stamp<580
 const title=cue.hidden?'':cue.textContent
