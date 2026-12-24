@@ -249,18 +249,27 @@ const reaction=document.getElementById('reaction')
 let reactionMs=null,shotAt=null,signalAt=null
 // Map the audio output clock to the same monotonic clock used by input events.
 function audibleAt(when){
- const ts=audio.getOutputTimestamp && audio.getOutputTimestamp()
  const now=performance.now()
- if(ts&&ts.contextTime>0&&ts.performanceTime>0&&Math.abs(now-ts.performanceTime)<500){
-  const estimated=ts.performanceTime+1000*(when-ts.contextTime)
-  if(estimated>now)return estimated
- }
- return now+1000*(when-audio.currentTime+(audio.outputLatency||0)+(audio.baseLatency||0))
+ const nominal=now+1000*(when-audio.currentTime)
+ // Reject stale or mismatched clock pairs (e.g. after a mobile audio interruption).
+ try{
+  const ts=audio.getOutputTimestamp && audio.getOutputTimestamp()
+  if(ts&&ts.contextTime>0&&ts.performanceTime>0&&Math.abs(now-ts.performanceTime)<250){
+   const estimate=ts.performanceTime+1000*(when-ts.contextTime)
+   if(estimate>=nominal-20&&estimate<=nominal+400)return estimate
+  }
+ }catch(e){}
+ const latency=audio.outputLatency||audio.baseLatency||0
+ return nominal+(latency>0&&latency<=.4?1000*latency:0)
+}
+function inputTime(event,now){
+ const raw=event.timeStamp
+ const at=raw>1e12?raw-performance.timeOrigin:raw
+ return at>0&&at<=now+1&&now-at<500?Math.min(at,now):now
 }
 function firstMove(event,now){
  if(reactionMs!==null)return true
- const stampMs=event.timeStamp>1e12?event.timeStamp-performance.timeOrigin:event.timeStamp
- const at=stampMs>0&&stampMs<=now+1?stampMs:now
+ const at=inputTime(event,now)
  // A queued input may have occurred before the first visible GO frame.
  if(signalAt===null){foul(now);return false}
  const elapsed=at-signalAt
@@ -371,6 +380,11 @@ if(state===6&&now-stamp>=1000)reset()
 if(state===5&&now-stamp>1550)reset()
 if(state===4&&now-quiet>=450&&(!audio||ready||now-quiet>1200))lineUp(now)
 if(state===1&&enabled&&shotAt===null&&now<start)queueShot()
+if(state===1&&shotAt!==null&&audio.state==='running'&&now>=goDue-350){
+ // Re-read the output clock near the shot; never change it after the race starts.
+ const estimate=audibleAt(shotAt)
+ if(Math.abs(estimate-goDue)<=450)start=estimate
+}
 if(state===1&&now>=start){
  if(shotAt===null||audio.state!=='running'){
   // Silent races start only in the frame that actually sets GO, never in a pointer handler.
@@ -425,12 +439,13 @@ beginBtn.addEventListener('click',event=>{
 })
 
 // Track one finger, counting distance from the last turn, even on slow drags.
-let finger=null,anchor=0,dir=0
+let finger=null,anchor=0,dir=0,touchStamp=0,lastTouch=-Infinity
 document.addEventListener('touchstart',e=>{
+ lastTouch=performance.now()
  if(finger!==null||e.target.closest('button,aside')||panel.classList.contains('open'))return
  if(![4,1,2].includes(state))return
  const t=e.changedTouches[0]
- finger=t.identifier;anchor=t.clientX;dir=0
+ finger=t.identifier;anchor=t.clientX;dir=0;touchStamp=e.timeStamp
 },{passive:true})
 document.addEventListener('touchmove',e=>{
  if(finger===null)return
@@ -438,10 +453,17 @@ document.addEventListener('touchmove',e=>{
  if(!t)return
  if(e.cancelable)e.preventDefault()
  const x=t.clientX,now=performance.now()
+ lastTouch=now
+ const moveTime=e.timeStamp>touchStamp?inputTime(e,now):now
+ touchStamp=e.timeStamp
  advance(now)
  if(state===4){anchor=x;return}
  if(state!==1&&state!==2)return
- if(x!==anchor&&!firstMove(e,now))return
+ // Ignore finger tremor without moving the anchor. A slow intentional slide accumulates.
+ if(reactionMs===null){
+  if(Math.abs(x-anchor)<4)return
+  if(!firstMove({timeStamp:moveTime},now))return
+ }
  if((x-anchor)*dir>0){anchor=x;return}
  if(Math.abs(x-anchor)<Math.min(28,Math.max(16,innerWidth*.05)))return
  dir=Math.sign(x-anchor);anchor=x
@@ -470,7 +492,7 @@ function updatePads(){
  guideEl.textContent=['GO！で左右スライド（スワイプ）','','◀　左右スライド（スワイプ）　▶','','','','時間切れ'][state]
 }
 window.onpointermove=e=>{
-if(e.pointerType!=='mouse'||e.target.closest('button,aside'))return
+if(finger!==null||performance.now()-lastTouch<600||e.pointerType!=='mouse'||e.target.closest('button,aside'))return
 if((e.sourceCapabilities||{}).firesTouchEvents||panel.classList.contains('open'))return
 
 let delta=px===null?0:e.clientX-px;px=e.clientX
