@@ -644,7 +644,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 </script><script>(function(){let painted=false;addEventListener("resize",()=>painted=false)
 const T=THREE,S=new T.Scene,C=new T.PerspectiveCamera(55,1,.04,240),R=createRenderer()
 function createRenderer(){
- try{return new T.WebGLRenderer({alpha:true,antialias:!navigator.maxTouchPoints})}
+ try{return new T.WebGLRenderer({alpha:true,antialias:true})}
  catch(error){console.warn(error);return simpleTrack()}
 }
 function simpleTrack(){
@@ -679,7 +679,7 @@ let viewW=0,viewH=0,ratio=0
 function fitTrack(){
  const w=surface.clientWidth,h=surface.clientHeight
  if(!w||!h)return false
- const r=Math.min(devicePixelRatio||1,navigator.maxTouchPoints?.9:1.5)
+ const r=Math.min(devicePixelRatio||1,navigator.maxTouchPoints?1.35:1.5)
  if(w!==viewW||h!==viewH||ratio!==r){
   C.aspect=w/h
   C.updateProjectionMatrix()
@@ -696,11 +696,11 @@ window.addEventListener('pageshow',refreshTrack)
 surface.addEventListener('webglcontextrestored',()=>{viewW=0;refreshTrack()})
 fitTrack()
 S.fog=new T.FogExp2(0xcfe8ff,.011)
-S.add(new T.HemisphereLight(0xfffaff,0xffd1bc,1.65))
-let sun=new T.DirectionalLight(0xfff4de,2.15);S.add(sun,sun.target)
-R.shadowMap.enabled=!navigator.maxTouchPoints;sun.castShadow=true;sun.shadow.mapSize.set(1024,1024)
+S.add(new T.HemisphereLight(0xfffaff,0xe6bbad,1.22))
+let sun=new T.DirectionalLight(0xfff4de,2.55);S.add(sun,sun.target)
+R.shadowMap.enabled=!navigator.maxTouchPoints;R.shadowMap.type=T.PCFSoftShadowMap;sun.castShadow=true;sun.shadow.mapSize.set(1024,1024)
 Object.assign(sun.shadow.camera,{left:-3,right:3,top:3,bottom:-3,near:.1,far:22});sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.009
-const white=0xffffff,navy=0x102039,lime=0xd2fa18,skin=0x78402b,blue=0x005aff
+const white=0xffffff,navy=0x102039,lime=0xd2fa18,skin=0x904e34,blue=0x005aff
 function add(p,o,x,y,z){p.add(o);o.position.set(x,y,z);return o}
 function group(p,x,y,z){return add(p,new T.Group,x,y,z)}
 function shape(p,g,c,x,y,z,w,h,d){let o=add(p,new T.Mesh(g,new T.MeshStandardMaterial(c.isTexture?{map:c}:{color:c})),x,y,z);o.scale.set(w,h,d);o.castShadow=p!==S;return o}
@@ -737,23 +737,79 @@ box(S,white,s*4.65,1.6,-100,.09,3.2,.09)
 box(S,label('FINISH','#101e38','#deff43'),0,3.35,-100,9.4,.72,.12)
 let hips=group(S,0,0,0),body=group(hips,0,0,0),legs=[]
 const gold=0xffbd04,kit=0x101b30,steel=0xaab8c4
-function contour(p,c,rows){
-const pos=[],idx=[],N=32
-for(let [i,[y,w,h,z=0,x=0]] of rows.entries()){
-for(let j=0;j<N;j++){
-let t=j*2*Math.PI/N,k=i*N+j,l=i*N+(j+1)%N
-pos.push(x+w*Math.sin(t),y,z+h*Math.cos(t))
-if(i)idx.push(k-N,l-N,k,k,l-N,l)
-}}
-let g=new T.BufferGeometry;g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals()
-let m=shape(p,g,c,0,0,0,1,1,1);m.material.roughness=c===skin?.56:.78;return m}
-contour(body,gold,[[0,.155,.11],[.095,.164,.116],[.15,.15,.104],[.23,.157,.112],[.34,.193,.132],[.407,.213,.139],[.475,.217,.115],[.51,.187,.09],[.555,.08,.071],[.56,0,0]])
+
+const grain=tex(256,256,g=>{
+ const pix=g.createImageData(256,256)
+ for(let i=0;i<65536;i++){
+ let v=105+Math.random()*46+18*Math.sin((i%256+(i>>8))*Math.PI/2)
+ pix.data.set([v,v,v,255],4*i)}
+ g.putImageData(pix,0,0)},6,5)
+function contour(p,c,rows,type='',side=1){
+ const pos=[],idx=[],uv=[],colors=[],N=64
+ const skinPart=c===skin, cloth=c===gold||c===kit
+ const K=(rows.length-1)*5
+ for(let i=0;i<=K;i++){
+ let a=Math.min(rows.length-2,Math.floor(i/5)),u=i/5-a
+ let [y,w,h,z]=[0,1,2,3].map(k=>{
+ let v=n=>rows[Math.max(0,Math.min(rows.length-1,n))][k]||0
+ let b=v(a),d=v(a+1)
+ return b+(d-b)*u*u*(3-2*u)+.5*u*(1-u)*((1-u)*(d-v(a-1))-u*(v(a+2)-b))})
+ for(let j=0;j<=N;j++){
+ let t=j*2*Math.PI/N-Math.PI,k=i*(N+1)+j
+ let X=Math.sin(t),Z=Math.cos(t),l=X*side,r=1,shade=1,color=new T.Color(c)
+ const bump=(angle,center,width,length)=>Math.exp((Math.cos(t*side-angle)-1)/(width*width)-((y-center)/length)**2)
+ if(type==='calf'){
+ r+=.12*bump(-.53,-.166,.36,.085)+.085*bump(.61,-.145,.39,.079)-.056*bump(0,-.17,.16,.12)+.12*bump(0,-.36,.21,.085)+.052*bump(2.85,-.24,.19,.15)
+ shade-=.22*bump(0,-.044,.8,.04)}
+ if(type==='quad'){
+ r+=.095*bump(-2.36,-.387,.41,.059)+.09*bump(1.87,-.315,.52,.098)+.08*bump(.55,-.36,.37,.085)-.07*bump(0,-.419,.32,.065)
+ shade-=.33*Math.exp(-((y+.297)**2)/.00042)}
+ if(type==='upper'){
+ r+=.115*bump(1.36,-.049,.79,.066)+.105*bump(.27,-.166,.54,.083)+.09*bump(3,-.19,.69,.069)-.09*bump(1.21,-.128,.46,.028)
+ shade-=.29*bump(-1.56,-.065,.82,.13)}
+ if(type==='lower')r+=.105*bump(1.8+y*3,-.099,.54,.073)+.063*bump(-.8,-.124,.54,.093)
+ if(type==='vest'){
+ r+=.054*(bump(.66,.406,.36,.077)+bump(-.66,.406,.36,.077))-.048*bump(0,.35,.18,.14)
+ r+=.022*Math.sin(125*y+5*X+2*Z)*Math.exp(-((y-.14)**2)/.008)
+ let edge=Math.abs(X)+.35*(y-.23)
+ if(edge>.89)color.set(edge>.925?kit:0xffeb88)
+ if(y>.512+.029*Math.abs(X))color.set(kit)
+ shade-=.24*Math.exp(-((y-.085)**2)/.002)}
+ if(type==='short'){
+ r+=.015*Math.sin(90*y+4*Z)*Math.exp(-((y+.09)**2)/.005)
+ if(l>.95&&y<-.05&&Math.abs(Z+.08+.55*y)<.048)color.set(gold)
+ shade-=.48*bump(-1.57,-.08,.75,.12)}
+ if(skinPart)shade+=.06*Z+.045*Math.sin(4*t+9*y)
+ color.multiplyScalar(shade)
+ colors.push(color.r,color.g,color.b)
+ pos.push(w*X*r,y,z+h*Z*r)
+ uv.push(j/N,y*2)
+ if(i&&j)idx.push(k-N-2,k-N-1,k-1,k-1,k-N-1,k)
+ }}
+ let g=new T.BufferGeometry
+ for(let [key,data,n] of [['position',pos,3],['uv',uv,2],['color',colors,3]])g.setAttribute(key,new T.Float32BufferAttribute(data,n))
+ g.setIndex(idx);g.computeVertexNormals()
+ let norm=g.attributes.normal
+ for(let i=0;i<=K;i++){
+ let a=i*(N+1),b=a+N,v=new T.Vector3().fromBufferAttribute(norm,a).add(new T.Vector3().fromBufferAttribute(norm,b)).normalize()
+ for(let k of [a,b])norm.setXYZ(k,v.x,v.y,v.z)}
+ let m=shape(p,g,white,0,0,0,1,1,1)
+ Object.assign(m.material,{vertexColors:true,roughness:skinPart?.44:.72,bumpMap:grain,bumpScale:cloth?.0015:.00065})
+ m.receiveShadow=true
+ return m}
+contour(body,gold,[[0,.155,.11],[.095,.164,.116],[.15,.15,.104],[.23,.157,.112],[.34,.193,.132],[.407,.213,.139],[.475,.217,.115],[.51,.187,.09],[.555,.08,.071],[.56,0,0]],'vest')
 contour(hips,kit,[[-.125,0,0],[-.09,.158,.125,.018],[0,.203,.151,.018],[.06,.19,.137],[.099,.153,.109]])
 oval(body,skin,0,.556,-.009,.074,.135,.077)
 let head=group(body,0,.61,-.028)
 contour(head,skin,[[-.035,0,0,-.07],[-.02,.064,.071,-.045],[.046,.091,.105,-.014],[.108,.095,.108],[.17,.083,.088],[.21,0,0]])
 contour(head,0x352423,[[.062,.076,.082,.023],[.098,.097,.109,.006],[.14,.096,.111],[.178,.085,.1],[.205,0,0]])
 contour(head,0x15131a,[[.115,.096,.111,.003],[.15,.099,.115],[.192,.097,.111],[.226,.081,.095,-.008],[.247,.048,.064,-.022],[.252,0,0]])
+oval(head,skin,0,.049,-.117,.016,.031,.019).rotation.x=.3
+oval(head,0x582a20,0,.012,-.111,.027,.005,.006)
+for(let q of [-1,1]){
+ oval(head,0x351c17,q*.04,.076,-.101,.026,.005,.006).rotation.y=-q*.44
+ oval(head,0x261913,q*.04,.061,-.103,.018,.003,.005).rotation.y=-q*.44
+ oval(head,0x623326,q*.106,.067,0,.004,.02,.011)}
 const curls=add(head,new T.InstancedMesh(new T.SphereGeometry(1,10,8),new T.MeshStandardMaterial({roughness:.86}),230),0,0,0)
 for(let j=0;j<230;j++){
  let t=j*2.39996,f=j/230,r=Math.sqrt(1-f*f),lock=new T.Object3D
@@ -763,7 +819,20 @@ for(let j=0;j<230;j++){
  lock.updateMatrix();curls.setMatrixAt(j,lock.matrix);curls.setColorAt(j,new T.Color([0x171317,0x211b1b,0x100f14][j%3]))
 }
 let bib=tex(512,320,g=>{g.fillStyle='white';g.fillRect(0,0,512,320);g.fillStyle='#102139';g.fillRect(0,0,512,64);g.fillStyle='white';g.font='bold 44px Arial';g.textAlign='center';g.fillText('A P E X',256,48);g.fillStyle='#102139';g.font='italic 1000 255px Arial';g.fillText('04',256,282)})
-box(body,bib,0,.372,.14,.237,.15,.004)
+
+const paper=new T.PlaneGeometry(.231,.146,28,16),points=paper.attributes.position
+for(let i=0;i<points.count;i++){
+ let x=points.getX(i),y=points.getY(i)
+ points.setZ(i,.148-1.55*x*x-1.82*y*y+.022*y+.0016*Math.sin(106*x+23*y))}
+paper.computeVertexNormals()
+shape(body,paper,bib,0,.372,0,1,1,1).receiveShadow=true
+const shadowTex=tex(128,128,g=>{let b=g.createRadialGradient(64,64,0,64,64,64);b.addColorStop(0,'#160808');b.addColorStop(1,'#16080800');g.fillStyle=b;g.fillRect(0,0,128,128)})
+function groundShade(w,h){
+ const m=add(S,new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false})),0,.013,0)
+ m.rotation.x=-Math.PI/2;return m}
+const ambientShade=groundShade(1.2,1.9)
+ambientShade.material.opacity=.32
+
 let rail=group(S,0,0,0)
 box(rail,steel,0,.026,.86,.077,.047,1.08)
 box(rail,kit,0,.051,.86,.042,.004,1.04)
@@ -774,13 +843,13 @@ for(let s of [-1,1])oval(rail,kit,s*.069,.032,z,.012,.007,.012)}
 for(let s of [-1,1]){
 oval(head,skin,s*.092,.065,0,.017,.035,.021)
 let thigh=group(hips,.113*s,0,0),shin=group(thigh,0,-.485,0),arm=group(body,.221*s,.451,0),fore=group(arm,0,-.322,0)
-contour(thigh,skin,[[-.54,0,0],[-.501,.053,.06],[-.46,.063,.07],[-.394,.068,.086,-.009],[-.32,.088,.099,-.014],[-.22,.097,.111],[-.12,.1,.12]])
-contour(thigh,kit,[[-.298,.094,.113,-.009],[-.23,.104,.127],[-.115,.114,.148,.01],[-.04,.112,.151,.018],[.035,.099,.136,.016],[.071,.068,.078],[.079,0,0]])
+contour(thigh,skin,[[-.54,0,0],[-.501,.053,.06],[-.46,.063,.07],[-.394,.068,.086,-.009],[-.32,.088,.099,-.014],[-.22,.097,.111],[-.12,.1,.12]],'quad',s)
+contour(thigh,kit,[[-.298,.094,.113,-.009],[-.23,.104,.127],[-.115,.114,.148,.01],[-.04,.112,.151,.018],[.035,.099,.136,.016],[.071,.068,.078],[.079,0,0]],'short',s)
 contour(thigh,gold,[[-.296,.095,.114,-.009],[-.279,.098,.118,-.007]])
-contour(shin,skin,[[-.493,0,0],[-.47,.039,.045],[-.41,.033,.043],[-.33,.037,.048,.004],[-.24,.048,.065,.013],[-.16,.063,.079,.018],[-.117,.066,.078,.017],[-.062,.056,.062],[0,.062,.069],[.045,0,0]])
-contour(arm,skin,[[-.37,0,0],[-.325,.044,.048],[-.26,.049,.062],[-.194,.062,.079],[-.14,.066,.078],[-.1,.068,.073],[-.047,.081,.09],[.001,.078,.083],[.04,.056,.064],[.054,0,0]])
+contour(shin,skin,[[-.493,0,0],[-.47,.039,.045],[-.41,.033,.043],[-.33,.037,.048,.004],[-.24,.048,.065,.013],[-.16,.063,.079,.018],[-.117,.066,.078,.017],[-.062,.056,.062],[0,.062,.069],[.045,0,0]],'calf',s)
+contour(arm,skin,[[-.37,0,0],[-.325,.044,.048],[-.26,.049,.062],[-.194,.062,.079],[-.14,.066,.078],[-.1,.068,.073],[-.047,.081,.09],[.001,.078,.083],[.04,.056,.064],[.054,0,0]],'upper',s)
 arm.rotation.z=s*.09
-contour(fore,skin,[[-.296,.031,.034],[-.25,.034,.035],[-.14,.042,.053],[-.083,.051,.063],[-.043,.052,.056],[0,.043,.046],[.034,0,0]])
+contour(fore,skin,[[-.296,.031,.034],[-.25,.034,.035],[-.14,.042,.053],[-.083,.051,.063],[-.043,.052,.056],[0,.043,.046],[.034,0,0]],'lower',s)
 
 let hand=group(group(fore,0,-.285,0),0,0,0)
 if(!window.palmGeometry){
@@ -834,10 +903,77 @@ g.morphAttributes.position=[pose]
 window.palmGeometry=g}
 shape(hand,window.palmGeometry,skin,0,0,0,s,1,1)
 let shoe=group(shin,0,-.47,0)
-oval(shoe,lime,0,-.025,-.063,.06,.056,.155)
-oval(shoe,lime,0,-.001,.003,.054,.061,.073)
-oval(shoe,kit,0,-.064,-.07,.062,.021,.154)
-for(let j=0;j<3;j++)box(shoe,kit,0,-.016,-.085+j*.023,.113,.008,.011).rotation.z=.15
+oval(shoe,skin,0,.009,.001,.035,.036,.045).material.roughness=.44
+// Longitudinal sections in mm: z, half width, top, lasting line, medial offset.
+const sections=[[-221,1,-24,-25,-13],[-215,25,-16,-32,-12],[-201,41,-9,-44,-10],[-177,54,-4,-55,-6],[-146,57,0,-59,-3],[-122,55,5,-59,0],[-100,51,16,-59,2],[-78,47,29,-59,4],[-56,44,41,-54,5],[-34,43,43,-53,4],[-12,44,31,-56,2],[10,44,27,-59,0],[24,43,28,-59,0],[34,41,29,-58,0],[42,38,30,-56,0],[48,34,30,-53,0],[53,29,29,-49,0],[57,24,26,-44,0],[60,19,21,-38,0],[62,14,15,-32,0],[63.5,9,7,-26,0],[64.5,5,0,-20,0],[65,0,-10,-10,0]]
+
+// Wrap the side print and ventilated knit around both quarters.
+const weave=tex(1024,1024,g=>{
+ g.fillStyle='#deff37';g.fillRect(0,0,1024,1024)
+ for(let row=0;row<120;row++)for(let col=0;col<100;col++){
+ let x=col*10+(row%2)*5,y=row*9
+ g.fillStyle=row%2?'#a9ce2c':'#b6df2d'
+ g.fillRect(x,y,4,6)
+ g.fillStyle='#ecff81';g.fillRect(x+4,y,2,5)}
+ for(let sign of [-1,1]){
+ g.save()
+ g.translate(sign>0?0:1024,0);g.scale(sign,1)
+ for(let j=0;j<4;j++){
+ let a=335+67*j,b=166+67*j
+ g.fillStyle='#939598';g.beginPath()
+ g.moveTo(126,a);g.lineTo(130,a+40);g.lineTo(383,b+44);g.lineTo(386,b);g.closePath();g.fill()}
+ g.restore()}
+},1,1)
+function shell(layer){
+ const pos=[],uv=[],idx=[],colors=[],N=40
+ sections.forEach(([z,w,top,base,offset],i)=>{
+ for(let j=0;j<=N;j++){
+ const t=2*Math.PI*j/N,X=Math.sin(t),Y=Math.cos(t),k=pos.length/3
+ const arch=1-Math.exp(-((z+48)**2)/1300)
+ const thickness=8+11*T.MathUtils.smoothstep(-z,40,126)
+ let x=X*w,y=base+(top-base)*Math.pow((1+Y)/2,1.65)
+ let color=new T.Color(0xffffff)
+ if(layer){
+ if(z>34)base=-58+7*((z-34)/31)**2
+ let v=Math.sign(Y)*Math.pow(Math.abs(Y),.43)
+ x=Math.sign(X)*Math.pow(Math.abs(X),.5)*w*(layer===1?1.026:1.002)
+ y=layer===1?base+2+(v-1)*thickness*.49:base+2-thickness*.98+v*2.2
+ color.set(layer===1?0xfffcec:0x222436)
+ }else{
+ if(Y<0){x=w*Math.sign(X)*Math.pow(Math.abs(X),.28);y=base+(top-base)*.319*(1+Y)**3}
+ if(z>14&&y< -7+(z-14)*.53)color.set(0xd5eaa8)
+ if(z< -190)color.set(0xdee99c)
+ if(z>-45&&z<49&&y>top-22)y-=10*Math.sin(Math.PI*(z+45)/94)*T.MathUtils.smoothstep(y,top-22,top)
+ color.multiplyScalar(.78+.22*(1+Y)/2)
+ }
+ const depth=layer&&z>34?34+(z-34)*.76:z
+ pos.push((x+offset*s)/1000,y/1000,depth/1000)
+ colors.push(color.r,color.g,color.b);uv.push(j/N,(z+221)/290)
+ if(i&&j)idx.push(k-N-2,k-1,k-N-1,k-1,k,k-N-1)
+ }})
+ const g=new T.BufferGeometry()
+ for(const [key,data,size] of [['position',pos,3],['color',colors,3],['uv',uv,2]])g.setAttribute(key,new T.Float32BufferAttribute(data,size))
+ g.setIndex(idx);g.computeVertexNormals()
+ const m=shape(shoe,g,white,0,0,0,1,1,1)
+ Object.assign(m.material,{map:layer?null:weave,vertexColors:true,roughness:[.67,.82,.38][layer],bumpMap:layer?null:grain,bumpScale:.00065})
+}
+for(let layer=0;layer<3;layer++)shell(layer)
+function cord(path,r,c,closed=false){
+ const curve=new T.CatmullRomCurve3(path.map(v=>new T.Vector3(...v).multiplyScalar(.001)),closed)
+ shape(shoe,new T.TubeGeometry(curve,path.length*4,r/1000,6,closed),c,0,0,0,1,1,1)
+}
+cord([[0,43,-48],[29,32,-33],[36,9,5],[30,15,33],[20,21,44],[0,26,49],[-20,21,44],[-30,15,33],[-36,9,5],[-29,32,-33]],1.6,0xd2ee31,true)
+const eyelets=[[-122,5],[-105,14],[-88,23],[-71,34],[-54,42]]
+for(let q of [-1,1]){
+ for(let j=1;j<5;j++){
+ const [a,h]=eyelets[j-1],[b,k]=eyelets[j]
+ cord([[q*24+3*s,h-9,a],[q*11+3*s,h+3,a+5],[3*s,(h+k)/2+3,(a+b)/2],[3*s-q*12,k-1,b-4],[3*s-q*24,k-12,b]],2,0xf6ffd4)}
+ for(let [z,x] of [[-179,27],[-149,36],[-113,32]]){
+ const px=(x*q-(z===-179?7:2)*s)/1000,py=z===-179?-.073:z===-149?-.077:-.076
+ oval(shoe,0xc4ef34,px,py,z/1000,.010,.003,.011)
+ let pin=shape(shoe,new T.CylinderGeometry(.004,.0007,.007,8),steel,px,py-.005,z/1000,1,1,1)
+ pin.material.metalness=.65;pin.material.roughness=.31}
+}
 let z=s<0?.63:1.105,r=s<0?-.81:-1.04
 let pedal=group(rail,s*.113,.139,z);pedal.rotation.x=r
 box(pedal,steel,0,-.022,0,.158,.032,.287)
@@ -851,7 +987,7 @@ for(let [y,dz] of [[.052,.127],[.17,.066]]){
 let bolt=shape(rail,new T.CylinderGeometry(.016,.016,.026,8),kit,x,y,z+dz,1,1,1);bolt.rotation.z=Math.PI/2
 oval(rail,steel,x+side*.014,y,z+dz,.004,.009,.009)}}
 let ankle=new T.Vector3(0,.09,.061).applyEuler(pedal.rotation).add(pedal.position)
-legs.push({s,thigh,shin,arm,fore,shoe,ankle,r,hand})
+legs.push({shade:groundShade(.31,.55),s,thigh,shin,arm,fore,shoe,ankle,r,hand})
 }
 const fx=document.createElement('canvas'),ctx=fx.getContext('2d')
 fx.style.cssText='position:absolute;inset:0;pointer-events:none;z-index:1'
@@ -919,7 +1055,8 @@ const blockHipZ=.60-.11*setShift
 hips.position.set(0,mix(h,1.036-.115*drive-.065*Math.sin(phase)**2*(1-settle)-.05*lean+.009*settle),blockHipZ*(1-a)-d+.42*lean)
 body.rotation.x=mix(-1.40+(h-.69)*-2.15,-.175-.72*drive-.68*lean+.15*settle);body.rotation.y=.15*p*a*(1-punch);body.rotation.z=-.24*firstSide*punch
 head.rotation.x=mix(.38+(h-.69)*1.25,.16+.37*drive+.35*lean-.14*settle)
-for(let {s,thigh,shin,arm,fore,shoe,ankle,r,hand} of legs){
+ambientShade.position.z=hips.position.z;
+for(let {shade,s,thigh,shin,arm,fore,shoe,ankle,r,hand} of legs){
 let b=p*s,y=h-ankle.y,z=blockHipZ-ankle.z
 let k=Math.acos((y*y+z*z-.485**2-.47**2)/(2*.485*.47))
 thigh.rotation.x=mix(Math.atan2(z,y)+Math.atan2(.47*Math.sin(k),.485+.47*Math.cos(k)),.38+.93*b)
@@ -972,6 +1109,10 @@ if(armBlend<1){
  hand.quaternion.slerp(fore.getWorldQuaternion(new T.Quaternion()).invert(),1-armBlend)
 }
 hand.parent.scale.y=1/fore.scale.y
+const sole=shoe.localToWorld(new T.Vector3(0,-.056,-.078))
+shade.position.set(sole.x,.012,sole.z)
+shade.material.opacity=.78*Math.exp(-6*Math.max(0,sole.y))
+
 }
 const angle=side*1.18+.78*drive*smooth(d/3.5)
 C.position.set((1-a)*1.32+3.86*Math.sin(angle),mix(1.26,1.78-.53*drive)+.025*Math.sin(2*phase)*a*(1-settle)-.49*side,mix(2.52,3.86*Math.cos(angle))-d)
