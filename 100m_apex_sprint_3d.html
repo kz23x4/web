@@ -1190,7 +1190,7 @@ const bounce=Math.sin(2*Math.PI*(cycle-.068))**2
 const launch=Math.max(smooth(d/1.35),.55*smooth(firstAge/.15))
 // Release the hands immediately on the first push, independently of hip travel.
 const release=smooth(firstAge/.11)
-const punch=release*(1-smooth((firstAge-.205)/.175))
+const punch=smooth(firstAge/.135)*(1-smooth((firstAge-.265)/.18))
 const armBlend=Math.max(launch,release)
 const armMix=(x,y)=>x+(y-x)*armBlend
 let a=launch,p=Math.cos(phase)*Math.min(1,v/3),mix=(x,y)=>x+(y-x)*a
@@ -1198,8 +1198,13 @@ let h=.69+.22*(state===1?Math.max(0,Math.min(1,(now-setAt)/430)):state===2?1:0)
 const setShift=smooth((h-.69)/.22)
 const blockHipZ=.60-.11*setShift
 hips.position.set(0,mix(h,.979-.103*drive+.066*bounce*(1-settle)-.039*lean+.058*settle),blockHipZ*(1-a)-d+.42*lean)
-body.rotation.x=mix(-1.40+(h-.69)*-2.15,-.10-.79*drive-.74*lean+.09*settle);body.rotation.y=.15*p*a*(1-punch);body.rotation.z=-.24*firstSide*punch
-head.rotation.x=mix(.38+(h-.69)*1.25,.10+.43*drive+.35*lean-.09*settle)
+body.rotation.x=mix(-1.40+(h-.69)*-2.15,-.10-.79*drive-.74*lean+.09*settle);body.rotation.y=.15*p*a*(1-punch);body.rotation.z=-.045*firstSide*punch
+hips.position.y+=(.863-hips.position.y)*punch
+body.rotation.x+=(-.99-body.rotation.x)*punch
+// Keep the neck aligned through acceleration, lifting the gaze with the trunk.
+const rise=1-drive
+const gaze=-.86*(1-rise)+.08*lean-.09*settle
+head.rotation.x=T.MathUtils.lerp(.38+(h-.69)*1.25,gaze-body.rotation.x,Math.max(a,release))
 ambientShade.position.z=hips.position.z;
 for(let {shade,s,thigh,shin,arm,fore,shoe,ankle,r,hand} of legs){
 let b=p*s,y=h-ankle.y,z=blockHipZ-ankle.z
@@ -1245,15 +1250,32 @@ const hipAngle=Math.atan2(forward,drop)+Math.atan2(.47*Math.sin(knee),.485+.47*M
 thigh.rotation.x=mix(Math.atan2(z,y)+Math.atan2(.47*Math.sin(k),.485+.47*Math.cos(k)),hipAngle)
 shin.rotation.x=mix(-k,-knee)
 shoe.rotation.x=mix(r,pitch)-thigh.rotation.x-shin.rotation.x
-arm.rotation.z=s*(.164*(1-armBlend)+.09*armBlend+.23*punch)
+arm.rotation.z=s*(.164*(1-armBlend)+.09*armBlend+.035*punch)
 const swing=-s*Math.cos(phase+.11)
 arm.rotation.x=armMix(1.41+(h-.69)*2.15-.16*setShift,-.36+1.105*swing-body.rotation.x)
 fore.rotation.x=armMix(.04,1.49+.33*swing-.17*Math.sin(phase)*s)
 if(punch>0){
  const rear=s===firstSide
- const upper=rear?-2.43-body.rotation.x:1.23-body.rotation.x
+ // Drive the knee opposite the leading hand and extend the push-off leg.
+ const firstPitch=shoe.rotation.x+thigh.rotation.x+shin.rotation.x
+ thigh.rotation.x+=((rear?.91:-.795)-thigh.rotation.x)*punch
+ shin.rotation.x+=((rear?-2.04:-.08)-shin.rotation.x)*punch
+ shoe.rotation.x=firstPitch+((rear?-1.05:-1.43)-firstPitch)*punch-thigh.rotation.x-shin.rotation.x
+ // Preserve ankle travel while keeping the sole above the track.
+ const angle=thigh.rotation.x,lower=angle+shin.rotation.x,footAngle=lower+shoe.rotation.x
+ const reach=.485*Math.sin(angle)+.47*Math.sin(lower)
+ const height=hips.position.y-.485*Math.cos(angle)-.47*Math.cos(lower)
+ const floor=Math.max(.087,.085*Math.cos(footAngle)-.179*Math.sin(footAngle),.044*Math.cos(footAngle)-.201*Math.sin(footAngle),.025*Math.cos(footAngle)-.221*Math.sin(footAngle))
+ if(height<floor){
+  const depth=hips.position.y-floor
+  const bend=Math.acos(T.MathUtils.clamp((depth*depth+reach*reach-.485**2-.47**2)/(2*.485*.47),-1,1))
+  thigh.rotation.x=Math.atan2(reach,depth)+Math.atan2(.47*Math.sin(bend),.485+.47*Math.cos(bend))
+  shin.rotation.x=-bend
+  shoe.rotation.x=footAngle-thigh.rotation.x+bend
+ }
+ const upper=(rear?-2.18:.715)-body.rotation.x
  arm.rotation.x+=(upper-arm.rotation.x)*punch
- fore.rotation.x+=((rear?.79:1.32)-fore.rotation.x)*punch
+ fore.rotation.x+=((rear?.73:1.54)-fore.rotation.x)*punch
 }
 if(lean||settle){
  const blend=(from,to,w)=>from+(to-from)*w
@@ -1267,7 +1289,7 @@ if(lean||settle){
 hand.children[0].morphTargetInfluences[0]=1-armBlend
 hand.children[0].morphTargetInfluences[1]=armBlend
 hand.children[1].visible=armBlend>.995
-hand.rotation.set(mix(-.13,.12),0,0)
+hand.rotation.set(mix(-.13,.12)+punch*(s===firstSide?-.16:.25),0,0)
 hand.rotation.y=armMix(0,-s*Math.PI/2)
 fore.scale.y=1
 if(armBlend<1){
@@ -1296,6 +1318,15 @@ shade.material.opacity=.78*Math.exp(-6*Math.max(0,sole.y))
 const angle=side*1.18+.78*drive*smooth(d/3.5)
 C.position.set((1-a)*1.32+3.86*Math.sin(angle),mix(1.26,1.78-.53*drive)+.025*Math.sin(2*phase)*a*(1-settle)-.49*side,mix(2.52,3.86*Math.cos(angle))-d)
 C.lookAt(0,mix(.545,1.02-.18*drive),.58*(1-a)-d-.16*drive*a)
+// Show the block exit in profile, then ease into the chase view.
+const profile=smooth(firstAge/.19)*(1-smooth(d/5))
+if(profile>0){
+ const radius=Math.max(2.62,1.85/C.aspect)
+ const yaw=T.MathUtils.lerp(Math.atan2(C.position.x,C.position.z+d),1.48,profile)
+ const dist=T.MathUtils.lerp(Math.hypot(C.position.x,C.position.z+d),radius,profile)
+ C.position.set(dist*Math.sin(yaw),T.MathUtils.lerp(C.position.y,.96,profile),dist*Math.cos(yaw)-d)
+ C.lookAt(0,T.MathUtils.lerp(mix(.545,1.02-.18*drive),.79,profile),T.MathUtils.lerp(.58*(1-a)-.16*drive*a,hips.position.z+d-.14,profile)-d)
+}
 sun.position.set(5,8,-d-4);sun.target.position.z=-d
 hips.visible=true;if(!painted||state!==0){R.render(S,C);painted=state===0}flash(now,state,stamp);}
 
