@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>APEX • 100m Sprint</title>
+<!doctype html><html lang="ja"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>100M APEX SPRINT</title>
 <style>
 body{margin:0;overflow:hidden;color:white;font:bold 14px Arial,sans-serif;user-select:none;background:linear-gradient(#2588cf,#daf5ff 34%,#fff)}
 body>canvas:not([hidden]){display:block}body>canvas[hidden]{display:none!important}section,aside,header,footer,button,main{position:absolute}
@@ -16,7 +16,7 @@ footer{bottom:4%;padding:13px 24px;font-size:15px}
 main{top:28%;font:italic 1000 clamp(34px,5vw,82px) Arial;text-shadow:0 4px 14px #06173399}
 i{color:#deff43;margin:0 10px} @media(max-height:590px){aside{zoom:.75}button{top:23%}main{top:34%}footer{bottom:1%}}
 
-#wipe{position:static;width:100%;margin-top:10px;padding:7px 0;font-weight:bold;border-radius:6px;background:#23354a}#wipe:hover{color:#ffbbaa;border-color:#ff967a}#wipe:disabled{opacity:.55;cursor:default}
+#wipe{position:static;width:100%;margin-top:10px;padding:7px 0;font-weight:bold;border-radius:6px;background:#23354a}#wipe:hover{border-color:#ff967a}#wipe:disabled{opacity:.55;cursor:default}
 #pads,#scores{display:none}
 @media(any-pointer:coarse),(max-width:760px){
 body{--top:max(7px,env(safe-area-inset-top));--edge:max(10px,env(safe-area-inset-left),env(safe-area-inset-right));--base:max(12px,env(safe-area-inset-bottom));--pad:clamp(60px,14dvh,112px);touch-action:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
@@ -132,7 +132,7 @@ footer{display:none}
  #list{columns:auto;line-height:1.55}
  aside{display:none;top:calc(4% + 52px);max-height:calc(90vh - 84px);overflow:auto;z-index:7;zoom:1;width:155px}
  aside.open{display:block}
- aside>span{font-size:11px}
+
 }
 #cue[data-title="NEW BEST!"]:not(:empty):not(.foul){font-size:min(11.5vw,9.2vh,92px)}
 
@@ -190,7 +190,7 @@ section,#music,#scores,#ranking{
 section{background:rgba(5,18,34,.66)}
 #led{background:rgba(0,4,10,.29)}
 #ranking{background:rgba(5,18,34,.67)}
-#wipe{background:rgba(54,79,108,.55)}
+#wipe{background:rgba(54,79,108,.55);color:#ff6464;font:bold 11px Arial;white-space:nowrap}
 
 @media (orientation:landscape){
  section{display:grid;grid-template-columns:auto clamp(132px,14vw,185px);column-gap:12px;align-items:center;padding:5px 10px 10px;letter-spacing:0}
@@ -216,7 +216,7 @@ section{background:rgba(5,18,34,.66)}
 
 header{display:block;pointer-events:none;white-space:nowrap;z-index:3}
 #scores{font-size:15px}
-#ranking>b{font-size:1.15em}
+#ranking .rankTitle>b{font-size:1.15em}
 @media(any-pointer:coarse),(max-width:760px){
  header{position:fixed;left:var(--edge);top:calc(var(--top) + 52px);font-size:clamp(16px,5vw,24px);letter-spacing:-1px}
  header small{font-size:clamp(8px,2.2vw,10px);letter-spacing:.4px;margin-top:4px}
@@ -226,15 +226,39 @@ header{display:block;pointer-events:none;white-space:nowrap;z-index:3}
  header{top:calc(var(--top) + 61px)}
  #scores{font-size:clamp(10px,3vw,14px)}
 }
+#music svg{display:block;margin:auto;width:25px;height:25px;pointer-events:none}
+#music[aria-pressed="true"] .muted,#music[aria-pressed="false"] .waves{display:none}
+#pads #begin,#scores[aria-expanded="false"]{
+ font-family:"Arial Black",Arial,sans-serif;font-weight:900;font-style:italic;
+ letter-spacing:.045em;-webkit-text-stroke:.045em currentColor;white-space:nowrap
+}
+#pads #begin{font-size:clamp(23px,5.8vw,29px);letter-spacing:.085em}
+#pads #begin::before,#pads #begin::after{
+ content:"";display:inline-block;width:.64em;height:.61em;margin:0 .57em;
+ transform:skewX(-22deg);background:linear-gradient(90deg,currentColor 28%,transparent 28% 46%,currentColor 46% 100%)
+}
+#pads #begin::before{opacity:.56}
+#pads #begin::after{transform:skewX(-22deg) scaleX(-1);opacity:.56}
+#scores[aria-expanded="false"]{font-size:clamp(10px,3.45vw,18px)}
+@media(max-width:360px){#scores[aria-expanded="false"]{font-size:2.75vw}}
+#ranking .rankTitle>span{white-space:nowrap;font:bold 11px Arial;letter-spacing:.04em}
+.rankTitle{display:flex;align-items:center;justify-content:space-between;white-space:nowrap;gap:4px}
+#ranking{min-width:166px}
+#scores svg{display:block;margin:auto;pointer-events:none}
 </style>
 <div id="boot">ゲームのスクリプトを実行できません（A1）。JavaScriptの設定とコンテンツブロッカーをご確認ください。</div>
 <canvas hidden id="light"></canvas>
 <button id="scores" aria-controls="ranking" aria-expanded="false">TOP 10</button>
-<div id="pads"><div id="guide"></div><button id="begin">スタート</button></div>
+<div id="pads"><div id="guide"></div><button id="begin">START</button></div>
 <header><em>///</em> 100M<small>APEX SPRINT</small></header>
 <section><div id="clock">TIME <span>SEC</span><canvas id="led" width="540" height="148"></canvas></div><div id="stats"><span id="speed"></span><div id="meters"></div><div id="bar"><div id="fill"></div></div><div id="reaction" hidden>Reaction Time <strong></strong></div></div></section>
-<aside id="ranking"><b>TOP 10</b><span>タイム（秒）</span><div id="list"></div><button id="wipe">記録をクリア</button></aside>
-<button id="music">♫　音楽 ON</button><main id="cue"></main><main id="gunCue" data-title="GO!" aria-hidden="true">GO!</main><footer id="hint"></footer>
+<aside id="ranking"><div class="rankTitle"><b>TOP 10</b><span>TIME(SEC)</span></div><div id="list"></div><button id="wipe">CLEAR ALL RECORD</button></aside>
+<button id="music" aria-label="ゲーム音" aria-pressed="true" title="ミュートにする">
+<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<path d="M2 9h4l6-5v16l-6-5H2Z" fill="currentColor"/>
+<path class="waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>
+<path class="muted" d="m16 9 6 6m0-6-6 6"/>
+</svg></button><main id="cue"></main><main id="gunCue" data-title="GO!" aria-hidden="true">GO!</main><footer id="hint"></footer>
 <script>(function(){
 var boot=document.getElementById('boot')
 boot.textContent='操作画面の初期化に失敗しました（A2）'
@@ -267,15 +291,23 @@ let n=[63,6,91,79,102,109,125,7,127,111][ch]
 x+=96}}
 function sound(f,len,vol,type='sine',at=(audio||{}).currentTime,drop=1){
 if(!enabled||(audio||{}).state!=='running')return
-let o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.setValueAtTime(f,at);o.frequency.exponentialRampToValueAtTime(f*drop,at+len);g.gain.setValueAtTime(vol,at);g.gain.exponentialRampToValueAtTime(.0001,at+len);o.connect(g).connect(audio.destination);o.start(at);o.stop(at+len)}
-function unlock(){try{audio=audio||new AudioContext();audio.resume().catch(()=>{})}catch(e){}}
+let o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.setValueAtTime(f,at);o.frequency.exponentialRampToValueAtTime(f*drop,at+len);g.gain.setValueAtTime(vol,at);g.gain.exponentialRampToValueAtTime(.0001,at+len);o.connect(g).connect(masterGain);o.start(at);o.stop(at+len)}
+let masterGain
+function unlock(){try{
+ if(!audio){
+  audio=new AudioContext()
+  masterGain=audio.createGain()
+  masterGain.gain.value=enabled?1:0
+  masterGain.connect(audio.destination)
+ }
+ audio.resume().catch(()=>{})}catch(e){}}
 
 let crowdClip,playing
 function cheer(){
  if(!enabled||(audio||{}).state!=='running')return
  playing=audio.createBufferSource()
  playing.buffer=crowdClip
- playing.connect(audio.destination)
+ playing.connect(masterGain)
  playing.start()
 }
 const clips={},calls=[]
@@ -337,7 +369,7 @@ function queueShot(){
  if(remaining<=0)return
  const sound=audio.createBufferSource()
  sound.buffer=clips.shot
- sound.connect(audio.destination)
+ sound.connect(masterGain)
  shotAt=audio.currentTime+remaining/1000
  sound.start(shotAt)
  calls.push(sound)
@@ -354,7 +386,7 @@ function lineUp(now){
  let origin=audio.currentTime+.03
  for(let [key,offset] of [['On',0],['Set',1.87]]){
  if(!clips[key])continue
- let src=audio.createBufferSource();src.buffer=clips[key];src.connect(audio.destination);src.start(origin+offset);calls.push(src)
+ let src=audio.createBufferSource();src.buffer=clips[key];src.connect(masterGain);src.start(origin+offset);calls.push(src)
  }
  }
  queueShot()
@@ -371,6 +403,9 @@ if(audio)audio.onstatechange=()=>{if(audio.state==='running'&&state===4){quiet=p
 
 music.onclick=()=>{
  enabled=!enabled
+ music.setAttribute('aria-pressed',String(enabled))
+ music.title=enabled?'ミュートにする':'音を出す'
+ if(masterGain)masterGain.gain.value=enabled?1:0
  if(enabled){
   unlock()
   if(state===1)queueShot()
@@ -384,7 +419,6 @@ music.onclick=()=>{
  }
 }
 setInterval(()=>{
-music.textContent='♫　音楽 '+(!enabled?'OFF':(audio||{}).state==='running'?'ON':'ON')
 if(state!==2||!enabled||(audio||{}).state!=='running')return
 next=Math.max(next,audio.currentTime)
 while(next<audio.currentTime+.12){
@@ -404,7 +438,7 @@ function strike(now){
  if(enabled&&(audio||{}).state==='running'&&clips.shot){
  let src=audio.createBufferSource(),filter=audio.createBiquadFilter()
  src.buffer=clips.shot;src.playbackRate.value=.54;filter.frequency.value=1100
- src.connect(filter).connect(audio.destination);src.start();calls.push(src)
+ src.connect(filter).connect(masterGain);src.start();calls.push(src)
  }
 }
 let finishSpeed=0,finishPhase=0
@@ -453,7 +487,8 @@ const panel=document.querySelector('aside'), padsEl=document.querySelector('#pad
 function showRank(open){
  panel.classList.toggle('open',open)
  scoreBtn.setAttribute('aria-expanded',String(open))
- scoreBtn.textContent=open?'閉じる':'TOP 10'
+ scoreBtn.setAttribute('aria-label',open?'閉じる':'TOP 10')
+ scoreBtn.innerHTML=open?'<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"><path d="M5 5L19 19M19 5L5 19" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>':'TOP 10' 
 }
 press(scoreBtn,()=>showRank(!panel.classList.contains('open')))
 panel.addEventListener('click',e=>{
@@ -527,11 +562,11 @@ function updatePads(){
  if(!idle)showRank(false)
  scoreBtn.disabled=!idle
  beginBtn.hidden=!idle
- beginBtn.textContent=state===3?'もう一度走る':'スタート'
+ beginBtn.textContent=state===3?'RETRY':'START'
  padsEl.classList.toggle('running',!idle)
 
  if(idle)finger=null
- guideEl.textContent=['GO！で左右に往復スライド（スワイプ）','','◀　左右に往復スライド（スワイプ）　▶','','','','時間切れ'][state]
+ guideEl.textContent=['GO! SLIDE(SWIPE) LEFT & RIGHT','','◀　SLIDE(SWIPE) LEFT & RIGHT　▶','','','','時間切れ'][state]
 }
 window.onpointermove=e=>{
 if(finger!==null||performance.now()-lastTouch<600||e.pointerType!=='mouse'||e.target.closest('button,aside'))return
@@ -1037,11 +1072,12 @@ const lean=smooth((d-97.3)/2.7)*(1-smooth(t/.30))
 const side=smooth((d-90)/10)*(1-.65*smooth(t))
 const settle=smooth((t-.64)/.36)
 
-// From block clearance to upright running. At 30 m the original stride takes over.
-const rise=smooth(d/30)
-const speedFactor=smooth((v-4)/8)
-const drive=1-rise+.18*(1-speedFactor)*smooth((d-15)/8)*(1-smooth((d-23)/7))
-const push=1-smooth((d-7)/23)
+// Integrate a shortening cadence per metre as the stride opens up.
+const drive=1-smooth(d/30)
+const cycle=d/4.65+.58*(1-Math.exp(-d/3.6))+(firstSide===1?.5:0)
+phase=2*Math.PI*(cycle-.70)
+const stride=1/(1/4.65+.58/3.6*Math.exp(-d/3.6))
+const bounce=Math.sin(2*Math.PI*(cycle-.068))**2
 const launch=Math.max(smooth(d/1.35),.55*smooth(firstAge/.15))
 // Release the hands immediately on the first push, independently of hip travel.
 const release=smooth(firstAge/.11)
@@ -1052,35 +1088,58 @@ let a=launch,p=Math.cos(phase)*Math.min(1,v/3),mix=(x,y)=>x+(y-x)*a
 let h=.69+.22*(state===1?Math.max(0,Math.min(1,(now-setAt)/430)):state===2?1:0)
 const setShift=smooth((h-.69)/.22)
 const blockHipZ=.60-.11*setShift
-hips.position.set(0,mix(h,1.036-.115*drive-.065*Math.sin(phase)**2*(1-settle)-.05*lean+.009*settle),blockHipZ*(1-a)-d+.42*lean)
-body.rotation.x=mix(-1.40+(h-.69)*-2.15,-.175-.72*drive-.68*lean+.15*settle);body.rotation.y=.15*p*a*(1-punch);body.rotation.z=-.24*firstSide*punch
-head.rotation.x=mix(.38+(h-.69)*1.25,.16+.37*drive+.35*lean-.14*settle)
+hips.position.set(0,mix(h,.979-.103*drive+.066*bounce*(1-settle)-.039*lean+.058*settle),blockHipZ*(1-a)-d+.42*lean)
+body.rotation.x=mix(-1.40+(h-.69)*-2.15,-.10-.79*drive-.74*lean+.09*settle);body.rotation.y=.15*p*a*(1-punch);body.rotation.z=-.24*firstSide*punch
+head.rotation.x=mix(.38+(h-.69)*1.25,.10+.43*drive+.35*lean-.09*settle)
 ambientShade.position.z=hips.position.z;
 for(let {shade,s,thigh,shin,arm,fore,shoe,ankle,r,hand} of legs){
 let b=p*s,y=h-ankle.y,z=blockHipZ-ankle.z
 let k=Math.acos((y*y+z*z-.485**2-.47**2)/(2*.485*.47))
-thigh.rotation.x=mix(Math.atan2(z,y)+Math.atan2(.47*Math.sin(k),.485+.47*Math.cos(k)),.38+.93*b)
-shin.rotation.x=mix(-k,-.74-.85*Math.max(0,-s*Math.sin(phase)))
-shoe.rotation.x=mix(r,-.32+.48*b)-thigh.rotation.x-shin.rotation.x
-arm.rotation.z=s*(.164*(1-armBlend)+.09*armBlend+.23*punch)
-arm.rotation.x=armMix(1.41+(h-.69)*2.15-.16*setShift,-.47-1.02*b+.42*Math.max(0,-b));fore.rotation.x=armMix(.04,1.37+.12*b)
-if(push>0&&a>0){
- // Drive the foot behind the pelvis, extend the knee, then fold the leg for recovery.
- const contact=s*Math.sin(phase)
- const toeOff=smooth((-b+.12)/.9)
- const recovery=Math.max(0,-contact)
- const behind=.255-.415*b+.038*toeOff
- const pitch=-.14-.89*toeOff-.20*recovery
- const footHeight=.106+.17*b*b+.045*toeOff+.28*recovery
- const drop=hips.position.y-footHeight
- const knee=Math.acos(Math.max(-1,Math.min(1,(drop*drop+behind*behind-.485**2-.47**2)/(2*.485*.47))))
- const hipAngle=Math.atan2(-behind,drop)+Math.atan2(.47*Math.sin(knee),.485+.47*Math.cos(knee))
- const w=push*a
- thigh.rotation.x+=(hipAngle-thigh.rotation.x)*w
- shin.rotation.x+=(-knee-shin.rotation.x)*w
- shoe.rotation.x+=(pitch-hipAngle+knee-shoe.rotation.x)*w
+// Periodic ankle path: support, toe-off, heel lift, knee drive and downswing.
+// Forward displacement is relative to the pelvis. During support the
+// ankle travels backward by the distance covered along the track.
+const u=(cycle+(s<0?.5:0))%1
+const plant=.18-.14*drive
+const stance=q=>plant-q*stride
+const keys=[
+ [0,plant,.101,-.08],
+ [.055,stance(.055),.087,0],
+ [.105,stance(.105),.115,-.17],
+ [.15,stance(.15)+.04,.204,-.77],
+ [.23,-.69,.442,-1.13],
+ [.35,-.59,.716,-1.24],
+ [.49,-.29,.795,-1.01],
+ [.61,.042,.72,-.66],
+ [.71,.346,.579,-.32],
+ [.81,.567,.366,-.046],
+ [.89,.549,.202,.05],
+ [.96,stance(-.04),.133,-.035]]
+let index=0
+while(index+1<keys.length&&keys[index+1][0]<=u)index++
+function sample(column){
+ const n=keys.length
+ const time=i=>keys[(i+n)%n][0]+Math.floor(i/n)
+ const val=i=>keys[(i+n)%n][column]
+ const slope=i=>{
+  const l=(val(i)-val(i-1))/(time(i)-time(i-1))
+  const r=(val(i+1)-val(i))/(time(i+1)-time(i))
+  return l*r>0?2*l*r/(l+r):0
+ }
+ const i=index,span=time(i+1)-time(i),q=(u-time(i))/span
+ return val(i)+(val(i+1)-val(i))*smooth(q)+span*q*(1-q)*((1-q)*slope(i)-q*slope(i+1))
 }
-arm.rotation.x+=armBlend*drive*(.54-.13*b)+(armBlend-a)*(-.895-body.rotation.x)*drive
+const forward=sample(1),pitch=sample(3)
+const clearance=Math.max(.087,.085*Math.cos(pitch)-.179*Math.sin(pitch),.044*Math.cos(pitch)-.201*Math.sin(pitch))
+const drop=hips.position.y-Math.max(clearance,sample(2))
+const knee=Math.acos(Math.max(-1,Math.min(.996,(drop*drop+forward*forward-.485**2-.47**2)/(2*.485*.47))))
+const hipAngle=Math.atan2(forward,drop)+Math.atan2(.47*Math.sin(knee),.485+.47*Math.cos(knee))
+thigh.rotation.x=mix(Math.atan2(z,y)+Math.atan2(.47*Math.sin(k),.485+.47*Math.cos(k)),hipAngle)
+shin.rotation.x=mix(-k,-knee)
+shoe.rotation.x=mix(r,pitch)-thigh.rotation.x-shin.rotation.x
+arm.rotation.z=s*(.164*(1-armBlend)+.09*armBlend+.23*punch)
+const swing=-s*Math.cos(phase+.11)
+arm.rotation.x=armMix(1.41+(h-.69)*2.15-.16*setShift,-.36+1.105*swing-body.rotation.x)
+fore.rotation.x=armMix(.04,1.49+.33*swing-.17*Math.sin(phase)*s)
 if(punch>0){
  const rear=s===firstSide
  const upper=rear?-2.43-body.rotation.x:1.23-body.rotation.x
