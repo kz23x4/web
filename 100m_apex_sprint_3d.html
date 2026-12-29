@@ -566,7 +566,7 @@ function updatePads(){
  padsEl.classList.toggle('running',!idle)
 
  if(idle)finger=null
- guideEl.textContent=['GO! SLIDE(SWIPE) LEFT & RIGHT','','◀　SLIDE(SWIPE) LEFT & RIGHT　▶','','','','時間切れ'][state]
+ guideEl.textContent=['GO! SWIPE LEFT & RIGHT','','◀　SWIPE LEFT & RIGHT　▶','','','','時間切れ'][state]
 }
 window.onpointermove=e=>{
 if(finger!==null||performance.now()-lastTouch<600||e.pointerType!=='mouse'||e.target.closest('button,aside'))return
@@ -589,7 +589,7 @@ if(state===2&&s!==foot){
 if(!foot){firstSide=s;firstAt=now}
 foot=s;target+=Math.PI;if(target===Math.PI&&s===1)target+=Math.PI
 driveUntil=now+155
-const ceiling=2.36+(11.43-2.36)*Math.min(1,(now-firstAt)/1600)
+const ceiling=2.36+(11.41-2.36)*Math.min(1,(now-firstAt)/1600)
 v=Math.min(ceiling,v+2.36);sound(105,.085,.1,'sine',undefined,.34)}}
 let prev=performance.now(),count=0,painted=false
 addEventListener("resize",()=>painted=false)
@@ -616,7 +616,7 @@ const runDistance=state===3?100+finishSpeed*coastMs/2000*progress:d
 const runSpeed=state===3?finishSpeed*(1-t):v
 meters.textContent=d.toFixed(1)+' M';speed.textContent=(runSpeed*3.6).toFixed(1)+' KM/H';fill.style.width=d+'%'
 if(state===3)phase=finishPhase+5*Math.PI*t*(1.45-.45*t)
-else phase+=(target-phase)*(1-Math.exp(-dt*16))
+else phase+=(target-phase)*(1-Math.exp(-dt*19.2))
 
 requestAnimationFrame(frame)
 const firstAge=state===2&&firstSide?(now-firstAt)/1000:0
@@ -1183,30 +1183,44 @@ const settle=smooth((t-.64)/.36)
 
 // Integrate a shortening cadence per metre as the stride opens up.
 const drive=1-smooth(d/30)
-const stridesAt=distance=>distance/4.65+.58*(1-Math.exp(-distance/3.6))
-const strides=stridesAt(d),cycle=strides+(firstSide===1?.5:0)
-// Each half stride ends at a foot strike, independent of the starting side.
-const rise=smooth((strides-1.5)/(stridesAt(30)-1.5))
+const cadence=1/4.65+4/(100-5.225)
+const stridesAt=distance=>distance*cadence+.58*(1-Math.exp(-distance/3.6))
+// Distances are pelvis travel from the set position. The rear pedal is +X.
+const travel=d+.435*smooth(d/5)
+const strikes=[1.18,2.48,3.97,5.66]
+const early=1-smooth((travel-4.62)/1.04)
+const strides=stridesAt(d)+2-stridesAt(5.66-.435),cycle=strides+.5
+const rise=smooth((travel-strikes[2])/(30.435-strikes[2]))
 phase=2*Math.PI*(cycle-.70)
-const stride=1/(1/4.65+.58/3.6*Math.exp(-d/3.6))
+const stride=1/(cadence+.58/3.6*Math.exp(-d/3.6))
 const bounce=Math.sin(2*Math.PI*(cycle-.068))**2
 const launch=Math.max(smooth(d/1.35),.55*smooth(firstAge/.15))
 // Release the hands immediately on the first push, independently of hip travel.
 const release=smooth(firstAge/.11)
-const punch=smooth(firstAge/.135)*(1-smooth((firstAge-.265)/.18))
+const punch=smooth(travel/.48)*(1-smooth((travel-.55)/.63))
 const armBlend=Math.max(launch,release)
 const armMix=(x,y)=>x+(y-x)*armBlend
 let a=launch,p=Math.cos(phase)*Math.min(1,v/3),mix=(x,y)=>x+(y-x)*a
 let h=.72+.23*(state===1?Math.max(0,Math.min(1,(now-setAt)/430)):state===2?1:0)
 const setShift=smooth((h-.72)/.23)
 const blockHipZ=.55-.115*setShift
-hips.position.set(0,mix(h,.979-.103*drive+.066*bounce*(1-settle)-.039*lean+.058*settle),blockHipZ*(1-a)-d+.42*lean)
-body.rotation.x=T.MathUtils.lerp(-1.47+(h-.72)*-2.12,-.99+.89*rise-.74*lean+.09*settle,Math.max(a,smooth(firstAge/.135)));body.rotation.y=.15*p*a*(1-punch);body.rotation.z=-.045*firstSide*punch
-hips.position.y+=(.863-hips.position.y)*punch
+hips.position.set(0,mix(h,.979-.103*drive+.066*bounce*(1-settle)+.014*lean+.058*settle),blockHipZ*(1-a)-d+.29*lean)
+const exit=smooth(travel/.49)
+body.rotation.x=T.MathUtils.lerp(-1.47+(h-.72)*-2.12,-.99+.89*rise-.30*lean+.09*settle,Math.max(a,exit));body.rotation.y=.15*p*a*(1-early);body.rotation.z=-.045*punch
+const contact=1-smooth((travel-.49)/.69)
+const stepIndex=strikes.filter(m=>travel>=m).length
+const lastStrike=strikes[stepIndex-1]||0
+const progress=(travel-lastStrike)/((strikes[stepIndex]||8)-lastStrike)
+if(firstSide && early){
+ hips.position.z=blockHipZ-travel
+ const low=.858+.006*travel+.021*Math.sin(Math.PI*progress)**2
+ hips.position.y=T.MathUtils.lerp(hips.position.y,T.MathUtils.lerp(h,low,exit),early)
+}
+
 
 // Keep the neck aligned through acceleration, lifting the gaze with the trunk.
 const gaze=-.86*(1-rise)+.08*lean-.09*settle
-head.rotation.x=T.MathUtils.lerp(.38+(h-.69)*1.25,gaze-body.rotation.x,Math.max(a,release))
+head.rotation.x=T.MathUtils.lerp(.38+(h-.69)*1.25,gaze-body.rotation.x,Math.max(a,exit))
 ambientShade.position.z=hips.position.z;
 for(let {shade,s,thigh,shin,arm,fore,shoe,ankle,r,hand} of legs){
 let b=p*s,y=h-ankle.y,z=blockHipZ-ankle.z
@@ -1214,7 +1228,7 @@ let k=Math.acos((y*y+z*z-.485**2-.47**2)/(2*.485*.47))
 // Periodic ankle path: support, toe-off, heel lift, knee drive and downswing.
 // Forward displacement is relative to the pelvis. During support the
 // ankle travels backward by the distance covered along the track.
-const u=(cycle+(s<0?.5:0))%1
+const u=(cycle+1+(s<0?.5:0))%1
 const plant=.18-.14*drive
 const stance=q=>plant-q*stride
 const keys=[
@@ -1256,28 +1270,49 @@ arm.rotation.z=s*(.164*(1-armBlend)+.09*armBlend+.035*punch)
 const swing=-s*Math.cos(phase+.11)
 arm.rotation.x=armMix(1.39+(h-.72)*2.12-.16*setShift,-.36+1.105*swing-body.rotation.x)
 fore.rotation.x=armMix(.04,1.49+.33*swing-.17*Math.sin(phase)*s)
-if(punch>0){
- const rear=s===firstSide
- // Drive the knee opposite the leading hand and extend the push-off leg.
- const firstPitch=shoe.rotation.x+thigh.rotation.x+shin.rotation.x
- thigh.rotation.x+=((rear?.91:-.795)-thigh.rotation.x)*punch
- shin.rotation.x+=((rear?-2.04:-.08)-shin.rotation.x)*punch
- shoe.rotation.x=firstPitch+((rear?-1.05:-1.43)-firstPitch)*punch-thigh.rotation.x-shin.rotation.x
- // Preserve ankle travel while keeping the sole above the track.
- const angle=thigh.rotation.x,lower=angle+shin.rotation.x,footAngle=lower+shoe.rotation.x
- const reach=.485*Math.sin(angle)+.47*Math.sin(lower)
- const height=hips.position.y-.485*Math.cos(angle)-.47*Math.cos(lower)
- const floor=Math.max(.087,.085*Math.cos(footAngle)-.179*Math.sin(footAngle),.044*Math.cos(footAngle)-.201*Math.sin(footAngle),.025*Math.cos(footAngle)-.221*Math.sin(footAngle))
- if(height<floor){
-  const depth=hips.position.y-floor
-  const bend=Math.acos(T.MathUtils.clamp((depth*depth+reach*reach-.485**2-.47**2)/(2*.485*.47),-1,1))
-  thigh.rotation.x=Math.atan2(reach,depth)+Math.atan2(.47*Math.sin(bend),.485+.47*Math.cos(bend))
-  shin.rotation.x=-bend
-  shoe.rotation.x=footAngle-thigh.rotation.x+bend
+if(firstSide && early){
+ // Each stance pivots over a stationary forefoot. Recovery passes under the hip.
+ const rear=s===1
+ const pinned=blockHipZ-ankle.z-travel
+ const path=rear?
+ [[0,pinned,ankle.y,r],[.048,blockHipZ-ankle.z-.048,ankle.y,r],[.29,-.36,.327,-1.23],[.54,-.024,.35,-1.11],[.82,.106,.234,-.6]]:
+ [[0,pinned,ankle.y,r],[.48,blockHipZ-ankle.z-.48,ankle.y,r],[.66,-.712,.265,-1.37],[1.18,-.52,.434,-1.28],[1.64,-.085,.48,-1.26],[2.03,.085,.374,-.76]]
+ for(let n=rear?0:1;n<4;n+=2){
+  const at=strikes[n], push=.52+.035*n
+  const plantX=n===3?.045:-.087+.016*n
+  const pivot=plantX+.175
+  for(const [dt,tilt] of [[0,-.19],[push*.42,-.23],[push,-.94]]){
+   const toe=.179*Math.cos(tilt)+.085*Math.sin(tilt)
+   path.push([at+dt,pivot-toe-dt,.085*Math.cos(tilt)-.179*Math.sin(tilt),tilt])
+  }
+  path.push([at+push+.17,-.65,.278,-1.24],[at+1.03,-.55,.467,-1.34],[at+1.48,-.25,.554,-1.14],[at+1.92,.015,.398,-.78],[at+2.34,.114,.241,-.38])
  }
- const upper=(rear?-2.18:.715)-body.rotation.x
- arm.rotation.x+=(upper-arm.rotation.x)*punch
- fore.rotation.x+=((rear?.73:1.54)-fore.rotation.x)*punch
+ let i=0
+ while(i+2<path.length&&travel>=path[i+1][0])i++
+ const left=path[i],right=path[i+1],q=(travel-left[0])/(right[0]-left[0])
+ const interp=k=>T.MathUtils.lerp(left[k],right[k],q)
+ let fx=travel<=(rear?.048:.48)?pinned:interp(1),fy=interp(2),tilt=interp(3)
+ const elapsed=travel-lastStrike
+ if(stepIndex && (stepIndex%2===1)===rear && elapsed<=.52+.035*(stepIndex-1)){
+  fx=-.087+.016*(stepIndex-1)+.175-elapsed-.179*Math.cos(tilt)-.085*Math.sin(tilt)
+  fy=0
+ }
+ const depth=hips.position.y-Math.max(fy,.085*Math.cos(tilt)-.179*Math.sin(tilt),.044*Math.cos(tilt)-.201*Math.sin(tilt),.025*Math.cos(tilt)-.221*Math.sin(tilt))
+ const bend=Math.acos(T.MathUtils.clamp((depth*depth+fx*fx-.485**2-.47**2)/(2*.485*.47),-1,.999))
+ const upper=Math.atan2(fx,depth)+Math.atan2(.47*Math.sin(bend),.485+.47*Math.cos(bend))
+ const oldPitch=shoe.rotation.x+thigh.rotation.x+shin.rotation.x
+ thigh.rotation.x=T.MathUtils.lerp(thigh.rotation.x,upper,early)
+ shin.rotation.x=T.MathUtils.lerp(shin.rotation.x,-bend,early)
+ shoe.rotation.x=T.MathUtils.lerp(oldPitch,tilt,early)-thigh.rotation.x-shin.rotation.x
+ // Reverse the arms as the supporting leg drives behind the hips.
+ const beat=stepIndex===0?-1+.782*(1-contact):Math.cos(Math.PI*(progress-.57))*(stepIndex%2?1:-1)
+ const swingDrive=s*beat
+ const back=-1.88-.30*contact
+ const armAngle=T.MathUtils.lerp(back,.73,(1+swingDrive)/2)
+ const elbow=T.MathUtils.lerp(.74,1.56,(1+swingDrive)/2)
+ const weight=early*smooth(travel/.43)
+ arm.rotation.x=T.MathUtils.lerp(arm.rotation.x,armAngle-body.rotation.x,weight)
+ fore.rotation.x=T.MathUtils.lerp(fore.rotation.x,elbow,weight)
 }
 if(lean||settle){
  const blend=(from,to,w)=>from+(to-from)*w
@@ -1291,7 +1326,7 @@ if(lean||settle){
 hand.children[0].morphTargetInfluences[0]=1-armBlend
 hand.children[0].morphTargetInfluences[1]=armBlend
 hand.children[1].visible=armBlend>.995
-hand.rotation.set(mix(-.13,.12)+punch*(s===firstSide?-.16:.25),0,0)
+hand.rotation.set(mix(-.13,.12)+punch*(s===1?-.16:.25),0,0)
 hand.rotation.y=armMix(0,-s*Math.PI/2)
 fore.scale.y=1
 if(armBlend<1){
@@ -1321,7 +1356,7 @@ const angle=side*1.18+.78*drive*smooth(d/3.5)
 C.position.set((1-a)*1.32+3.86*Math.sin(angle),mix(1.26,1.78-.53*drive)+.025*Math.sin(2*phase)*a*(1-settle)-.49*side,mix(2.52,3.86*Math.cos(angle))-d)
 C.lookAt(0,mix(.545,1.02-.18*drive),.58*(1-a)-d-.16*drive*a)
 // Show the block exit in profile, then ease into the chase view.
-const profile=smooth(firstAge/.19)*(1-smooth(d/5))
+const profile=smooth(firstAge/.19)*(1-smooth((d-3.8)/3.6))
 if(profile>0){
  const radius=Math.max(2.62,1.85/C.aspect)
  const yaw=T.MathUtils.lerp(Math.atan2(C.position.x,C.position.z+d),1.48,profile)
