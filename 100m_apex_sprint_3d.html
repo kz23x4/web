@@ -771,7 +771,7 @@ box(S,white,s*4.65,1.6,-100,.09,3.2,.09)
 
 box(S,label('FINISH','#101e38','#deff43'),0,3.35,-100,9.4,.72,.12)
 let hips=group(S,0,0,0),body=group(hips,0,0,0),legs=[]
-const gold=0xffbd04,kit=0x101b30,steel=0xaab8c4
+const gold=0xffbd04,kit=0x393b3e,railDark=0x101b30,steel=0xaab8c4
 
 const grain=tex(256,256,g=>{
  const pix=g.createImageData(256,256)
@@ -848,7 +848,7 @@ function contour(p,c,rows,type='',side=1){
  m.receiveShadow=true
  return m}
 contour(body,gold,[[0,.155,.11],[.095,.164,.116],[.15,.15,.104],[.23,.157,.112],[.34,.193,.132],[.407,.213,.139],[.475,.217,.115],[.51,.187,.09],[.555,.08,.071],[.56,0,0]],'vest')
-contour(hips,kit,[[-.125,0,0],[-.09,.158,.125,.018],[0,.203,.151,.018],[.06,.19,.137],[.099,.153,.109]])
+contour(body,kit,[[-.128,0,0],[-.112,.092,.057],[-.075,.16,.105],[-.029,.18,.122],[.012,.182,.125],[.065,.174,.122],[.094,.17,.121],[.102,.166,.118],[.106,.155,.107],[.106,0,0]])
 oval(body,skin,0,.556,-.009,.074,.135,.077)
 let head=group(body,0,.61,-.028)
 {
@@ -917,16 +917,16 @@ ambientShade.material.opacity=.32
 
 let rail=group(S,0,0,0)
 box(rail,steel,0,.026,.86,.077,.047,1.08)
-box(rail,kit,0,.051,.86,.042,.004,1.04)
+box(rail,railDark,0,.051,.86,.042,.004,1.04)
 for(let j=0;j<26;j++)box(rail,steel,0,.054,.36+j*.04,.055,.005,.012)
 for(let z of [.335,1.375]){
 box(rail,steel,0,.015,z,.19,.025,.067)
-for(let s of [-1,1])oval(rail,kit,s*.069,.032,z,.012,.007,.012)}
+for(let s of [-1,1])oval(rail,railDark,s*.069,.032,z,.012,.007,.012)}
 for(let s of [-1,1]){
 oval(head,skin,s*.092,.065,0,.017,.035,.021)
 let thigh=group(hips,.113*s,0,0),shin=group(thigh,0,-.485,0),arm=group(body,.221*s,.451,0),fore=group(arm,0,-.322,0)
 contour(thigh,skin,[[-.54,0,0],[-.501,.053,.06],[-.46,.063,.07],[-.394,.068,.086,-.009],[-.32,.088,.099,-.014],[-.22,.097,.111],[-.12,.1,.12]],'quad',s)
-contour(thigh,kit,[[-.298,.094,.113,-.009],[-.23,.104,.127],[-.115,.114,.148,.01],[-.04,.112,.151,.018],[.035,.099,.136,.016],[.071,.068,.078],[.079,0,0]],'short',s)
+contour(thigh,kit,[[-.298,.094,.113,-.009],[-.23,.104,.127],[-.115,.105,.135,.006],[-.04,.097,.129,.008],[.03,.083,.112,.008],[.06,.057,.067],[.068,0,0]],'short',s)
 contour(thigh,gold,[[-.296,.095,.114,-.009],[-.279,.098,.118,-.007]])
 contour(shin,skin,[[-.493,0,0],[-.47,.039,.045],[-.41,.033,.043],[-.33,.037,.048,.004],[-.24,.048,.065,.013],[-.16,.063,.079,.018],[-.117,.066,.078,.017],[-.062,.056,.062],[0,.062,.069],[.045,0,0]],'calf',s)
 contour(arm,skin,[[-.37,0,0],[-.325,.044,.048],[-.26,.049,.062],[-.194,.062,.079],[-.14,.066,.078],[-.1,.068,.073],[-.047,.081,.09],[.001,.078,.083],[.04,.056,.064],[.054,0,0]],'upper',s)
@@ -1128,7 +1128,7 @@ let x=.113*s+side*.071
 box(rail,steel,x,.043,z+.054,.017,.068,.216)
 box(rail,0x526374,x,.104,z+.096,.016,.19,.036).rotation.x=-.42
 for(let [y,dz] of [[.052,.127],[.17,.066]]){
-let bolt=shape(rail,new T.CylinderGeometry(.016,.016,.026,8),kit,x,y,z+dz,1,1,1);bolt.rotation.z=Math.PI/2
+let bolt=shape(rail,new T.CylinderGeometry(.016,.016,.026,8),railDark,x,y,z+dz,1,1,1);bolt.rotation.z=Math.PI/2
 oval(rail,steel,x+side*.014,y,z+dz,.004,.009,.009)}}
 let ankle=new T.Vector3(0,.09,.061).applyEuler(pedal.rotation).add(pedal.position)
 legs.push({shade:groundShade(.31,.55),s,thigh,shin,arm,fore,shoe,ankle,r,hand})
@@ -1183,7 +1183,10 @@ const settle=smooth((t-.64)/.36)
 
 // Integrate a shortening cadence per metre as the stride opens up.
 const drive=1-smooth(d/30)
-const cycle=d/4.65+.58*(1-Math.exp(-d/3.6))+(firstSide===1?.5:0)
+const stridesAt=distance=>distance/4.65+.58*(1-Math.exp(-distance/3.6))
+const strides=stridesAt(d),cycle=strides+(firstSide===1?.5:0)
+// Each half stride ends at a foot strike, independent of the starting side.
+const rise=smooth((strides-1.5)/(stridesAt(30)-1.5))
 phase=2*Math.PI*(cycle-.70)
 const stride=1/(1/4.65+.58/3.6*Math.exp(-d/3.6))
 const bounce=Math.sin(2*Math.PI*(cycle-.068))**2
@@ -1194,15 +1197,14 @@ const punch=smooth(firstAge/.135)*(1-smooth((firstAge-.265)/.18))
 const armBlend=Math.max(launch,release)
 const armMix=(x,y)=>x+(y-x)*armBlend
 let a=launch,p=Math.cos(phase)*Math.min(1,v/3),mix=(x,y)=>x+(y-x)*a
-let h=.69+.22*(state===1?Math.max(0,Math.min(1,(now-setAt)/430)):state===2?1:0)
-const setShift=smooth((h-.69)/.22)
-const blockHipZ=.60-.11*setShift
+let h=.72+.23*(state===1?Math.max(0,Math.min(1,(now-setAt)/430)):state===2?1:0)
+const setShift=smooth((h-.72)/.23)
+const blockHipZ=.55-.115*setShift
 hips.position.set(0,mix(h,.979-.103*drive+.066*bounce*(1-settle)-.039*lean+.058*settle),blockHipZ*(1-a)-d+.42*lean)
-body.rotation.x=mix(-1.40+(h-.69)*-2.15,-.10-.79*drive-.74*lean+.09*settle);body.rotation.y=.15*p*a*(1-punch);body.rotation.z=-.045*firstSide*punch
+body.rotation.x=T.MathUtils.lerp(-1.47+(h-.72)*-2.12,-.99+.89*rise-.74*lean+.09*settle,Math.max(a,smooth(firstAge/.135)));body.rotation.y=.15*p*a*(1-punch);body.rotation.z=-.045*firstSide*punch
 hips.position.y+=(.863-hips.position.y)*punch
-body.rotation.x+=(-.99-body.rotation.x)*punch
+
 // Keep the neck aligned through acceleration, lifting the gaze with the trunk.
-const rise=1-drive
 const gaze=-.86*(1-rise)+.08*lean-.09*settle
 head.rotation.x=T.MathUtils.lerp(.38+(h-.69)*1.25,gaze-body.rotation.x,Math.max(a,release))
 ambientShade.position.z=hips.position.z;
@@ -1252,7 +1254,7 @@ shin.rotation.x=mix(-k,-knee)
 shoe.rotation.x=mix(r,pitch)-thigh.rotation.x-shin.rotation.x
 arm.rotation.z=s*(.164*(1-armBlend)+.09*armBlend+.035*punch)
 const swing=-s*Math.cos(phase+.11)
-arm.rotation.x=armMix(1.41+(h-.69)*2.15-.16*setShift,-.36+1.105*swing-body.rotation.x)
+arm.rotation.x=armMix(1.39+(h-.72)*2.12-.16*setShift,-.36+1.105*swing-body.rotation.x)
 fore.rotation.x=armMix(.04,1.49+.33*swing-.17*Math.sin(phase)*s)
 if(punch>0){
  const rear=s===firstSide
